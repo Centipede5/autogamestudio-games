@@ -2,27 +2,1321 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AutoGameStudio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Immunity Rush</title>
     <style>
-        body {
-            background-color: #1e1e1e;
-            color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        :root {
+            --primary: #e11d48; /* Rose/Crimson */
+            --primary-hover: #be123c;
+            --bg-dark: #2a0a0a; /* Deep blood red */
+            --panel-bg: rgba(40, 10, 15, 0.95);
+            --text-light: #fdf2f8;
+            --health: #10b981; /* Green for cell integrity */
+            --exp: #f59e0b; /* Amber for nutrients */
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
             margin: 0;
             padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            touch-action: none; /* Prevent scroll on touch */
         }
-        h1 {
-            font-size: 2.5rem;
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #3e0c0c 0%, #1a0505 100%);
+        }
+
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            padding: 2rem;
+            border-radius: 1rem;
             text-align: center;
+            border: 1px solid #7f1d1d;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.8);
+            max-width: 90%;
+            width: 400px;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 2.5rem;
+            background: linear-gradient(to right, #f43f5e, #fbbf24);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 2rem;
+        }
+
+        p {
+            color: #fbcfe8;
+            margin-bottom: 1.5rem;
+            line-height: 1.5;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.25rem;
+            font-weight: bold;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            width: 100%;
+            margin-bottom: 1rem;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 1rem;
+            pointer-events: none;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .bar-container {
+            width: 100%;
+            max-width: 400px;
+            height: 20px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            border: 2px solid #7f1d1d;
+            overflow: hidden;
+            position: relative;
+            margin: 0 auto;
+        }
+
+        #exp-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--exp);
+            transition: width 0.2s;
+        }
+
+        #health-bar {
+            height: 100%;
+            width: 100%;
+            background: var(--health);
+            transition: width 0.2s;
+        }
+        
+        #hud-text {
+            display: flex;
+            justify-content: space-between;
+            max-width: 400px;
+            width: 100%;
+            margin: 0 auto;
+            font-weight: bold;
+            color: #fbcfe8;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        /* Level Up Menu specific */
+        .upgrade-card {
+            background: rgba(80, 20, 30, 0.8);
+            border: 2px solid #9f1239;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            text-align: left;
+            transition: border-color 0.2s, transform 0.1s;
+        }
+
+        .upgrade-card:hover {
+            border-color: #fbbf24;
+            transform: translateY(-2px);
+        }
+
+        .upgrade-card h3 {
+            margin: 0 0 0.5rem 0;
+            color: #fbbf24; /* Amber */
+        }
+        
+        .upgrade-card p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: #fdf2f8;
+        }
+
+        /* Virtual Joystick */
+        #joystick-area {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 50%;
+            height: 50%;
+            z-index: 4;
+            touch-action: none;
+            display: none;
+        }
+        
+        #joystick-base {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            display: none;
+        }
+
+        #joystick-stick {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            display: none;
+        }
+
+        @media (hover: none) and (pointer: coarse) {
+            #joystick-area { display: block; }
         }
     </style>
 </head>
 <body>
-    <h1>The start of something great...</h1>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- Heads Up Display -->
+    <div id="hud" class="hidden">
+        <div class="bar-container">
+            <div id="exp-bar"></div>
+        </div>
+        <div class="bar-container" style="height: 12px; margin-top: -4px;">
+            <div id="health-bar"></div>
+        </div>
+        <div id="hud-text">
+            <span id="level-text">Lv 1</span>
+            <span id="timer-text">00:00</span>
+            <span id="kill-text">Pathogens: 0</span>
+        </div>
+    </div>
+
+    <!-- Virtual Joystick -->
+    <div id="joystick-area"></div>
+    <div id="joystick-base"></div>
+    <div id="joystick-stick"></div>
+
+    <!-- Main Menu -->
+    <div id="menu-screen" class="overlay">
+        <div class="panel">
+            <h1>Immunity Rush</h1>
+            <p>You are a Macrophage. Defend the bloodstream from an endless viral and bacterial infection. Consume nutrients to evolve your defenses.</p>
+            <p style="font-size: 0.85rem; color: #fbcfe8;">Controls: WASD / Arrows or Touch/Drag on left side of screen.</p>
+            <button onclick="startGame()">Commence Defense</button>
+        </div>
+    </div>
+
+    <!-- Level Up Screen -->
+    <div id="levelup-screen" class="overlay hidden">
+        <div class="panel">
+            <h2>Cellular Evolution</h2>
+            <p>Select a genetic upgrade:</p>
+            <div id="upgrade-choices">
+                <!-- Cards injected here via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="overlay hidden">
+        <div class="panel">
+            <h1 style="color: #ef4444; background: none; -webkit-text-fill-color: #ef4444;">Cell Death</h1>
+            <p id="final-stats">You defended the host for 00:00 and eradicated 0 pathogens.</p>
+            <button onclick="resetToMenu()">Respawn</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /** --- GAME SETUP & GLOBALS --- **/
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI Elements
+    const screens = {
+        menu: document.getElementById('menu-screen'),
+        levelup: document.getElementById('levelup-screen'),
+        gameover: document.getElementById('gameover-screen'),
+        hud: document.getElementById('hud')
+    };
+    
+    const ui = {
+        expBar: document.getElementById('exp-bar'),
+        healthBar: document.getElementById('health-bar'),
+        levelText: document.getElementById('level-text'),
+        timerText: document.getElementById('timer-text'),
+        killText: document.getElementById('kill-text'),
+        upgradeChoices: document.getElementById('upgrade-choices'),
+        finalStats: document.getElementById('final-stats'),
+        joyBase: document.getElementById('joystick-base'),
+        joyStick: document.getElementById('joystick-stick')
+    };
+
+    let GAME_STATE = 'MENU'; // MENU, PLAYING, LEVELUP, GAMEOVER
+    let lastTime = 0;
+    let gameTimer = 0;
+    let killCount = 0;
+    
+    // Game Entities
+    let player;
+    let enemies = [];
+    let projectiles = [];
+    let nutrients = [];
+    let bombs = [];
+    let floatingTexts = [];
+    let particles = [];
+    
+    // Input State
+    const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false };
+    const joystick = { active: false, startX: 0, startY: 0, deltaX: 0, deltaY: 0, touchId: null };
+
+    // Resize Handler
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    /** --- DATA & CONFIG --- **/
+    const UPGRADES_DATA = {
+        antibodies: { name: 'Antibodies', desc: 'Fires Y-shaped proteins at nearby pathogens.', maxLevel: 8 },
+        enzymes: { name: 'Lytic Enzymes', desc: 'A biological aura that dissolves nearby threats.', maxLevel: 5 },
+        tcells: { name: 'Helper T-Cells', desc: 'Symbiotic cells orbit you, attacking enemies.', maxLevel: 5 },
+        cytokine: { name: 'Cytokine Bomb', desc: 'Drops volatile biochemical nodes that explode on proximity.', maxLevel: 5 },
+        speed: { name: 'Motility Cilia', desc: 'Increases your movement speed by 10%.', maxLevel: 5 },
+        maxHealth: { name: 'Membrane Density', desc: 'Increases max integrity by 20 and heals.', maxLevel: 5 },
+        repair: { name: 'Protein Synthesis', desc: 'Restores 50% of your cellular integrity.', maxLevel: 999 }
+    };
+
+    /** --- UTILITY FUNCTIONS --- **/
+    const Utils = {
+        dist: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1),
+        rand: (min, max) => Math.random() * (max - min) + min,
+        formatTime: (seconds) => {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+    };
+
+    /** --- CLASSES --- **/
+
+    class Player {
+        constructor() {
+            this.x = 0;
+            this.y = 0;
+            this.radius = 18;
+            this.speed = 3.5;
+            this.maxHealth = 100;
+            this.health = 100;
+            
+            // Progression
+            this.level = 1;
+            this.exp = 0;
+            this.expToNextLevel = 10;
+            
+            // Invincibility frames
+            this.iFrames = 0;
+            
+            // Weapons Arsenal
+            this.weapons = {
+                antibodies: { level: 1, cooldown: 60, timer: 0, damage: 15, speed: 7, count: 1 },
+                enzymes: { level: 0, radius: 0, damage: 0, cooldown: 30, timer: 0 },
+                tcells: { level: 0, count: 0, radius: 60, speed: 0.05, damage: 10, angle: 0 },
+                cytokine: { level: 0, cooldown: 90, timer: 0, damage: 40, radius: 80 }
+            };
+        }
+
+        update() {
+            // Movement
+            let dx = 0; let dy = 0;
+            
+            // Keyboard
+            if (keys.w || keys.ArrowUp) dy -= 1;
+            if (keys.s || keys.ArrowDown) dy += 1;
+            if (keys.a || keys.ArrowLeft) dx -= 1;
+            if (keys.d || keys.ArrowRight) dx += 1;
+            
+            // Joystick override
+            if (joystick.active) {
+                const maxJoy = 40;
+                const dist = Math.hypot(joystick.deltaX, joystick.deltaY);
+                const ratio = Math.min(dist / maxJoy, 1);
+                if (dist > 0) {
+                    dx = (joystick.deltaX / dist) * ratio;
+                    dy = (joystick.deltaY / dist) * ratio;
+                }
+            } else if (dx !== 0 || dy !== 0) {
+                const length = Math.hypot(dx, dy);
+                dx /= length;
+                dy /= length;
+            }
+
+            this.x += dx * this.speed;
+            this.y += dy * this.speed;
+
+            if (this.iFrames > 0) this.iFrames--;
+
+            this.updateWeapons();
+        }
+
+        updateWeapons() {
+            // 1. Antibodies
+            if (this.weapons.antibodies.level > 0) {
+                this.weapons.antibodies.timer--;
+                if (this.weapons.antibodies.timer <= 0) {
+                    this.fireAntibody();
+                    this.weapons.antibodies.timer = Math.max(10, this.weapons.antibodies.cooldown - (this.weapons.antibodies.level * 5));
+                }
+            }
+
+            // 2. Lytic Enzymes
+            if (this.weapons.enzymes.level > 0) {
+                this.weapons.enzymes.timer--;
+                if (this.weapons.enzymes.timer <= 0) {
+                    this.pulseEnzyme();
+                    this.weapons.enzymes.timer = this.weapons.enzymes.cooldown;
+                }
+            }
+
+            // 3. Helper T-Cells
+            if (this.weapons.tcells.level > 0) {
+                this.weapons.tcells.angle += this.weapons.tcells.speed;
+            }
+
+            // 4. Cytokine Bomb
+            if (this.weapons.cytokine.level > 0) {
+                this.weapons.cytokine.timer--;
+                if (this.weapons.cytokine.timer <= 0) {
+                    this.dropCytokine();
+                    this.weapons.cytokine.timer = this.weapons.cytokine.cooldown;
+                }
+            }
+        }
+
+        fireAntibody() {
+            if (enemies.length === 0) return;
+            let nearest = null;
+            let minDist = Infinity;
+            
+            for (let e of enemies) {
+                let d = Utils.dist(this.x, this.y, e.x, e.y);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = e;
+                }
+            }
+
+            if (nearest && minDist < 600) {
+                const count = this.weapons.antibodies.count;
+                for (let i = 0; i < count; i++) {
+                    let angleOffset = (i - (count-1)/2) * 0.2;
+                    let angle = Math.atan2(nearest.y - this.y, nearest.x - this.x) + angleOffset;
+                    
+                    projectiles.push(new Antibody(
+                        this.x, this.y, 
+                        Math.cos(angle) * this.weapons.antibodies.speed, 
+                        Math.sin(angle) * this.weapons.antibodies.speed, 
+                        angle,
+                        this.weapons.antibodies.damage + (this.level)
+                    ));
+                }
+            }
+        }
+
+        pulseEnzyme() {
+            const r = this.weapons.enzymes.radius;
+            const dmg = this.weapons.enzymes.damage;
+            
+            particles.push(new RingParticle(this.x, this.y, r, 'rgba(168, 85, 247, 0.6)')); // Purple enzyme pulse
+
+            for (let e of enemies) {
+                if (Utils.dist(this.x, this.y, e.x, e.y) < r + e.radius) {
+                    e.takeDamage(dmg);
+                    let angle = Math.atan2(e.y - this.y, e.x - this.x);
+                    e.x += Math.cos(angle) * 8;
+                    e.y += Math.sin(angle) * 8;
+                }
+            }
+        }
+
+        dropCytokine() {
+            bombs.push(new CytokineBomb(this.x, this.y, this.weapons.cytokine.damage, this.weapons.cytokine.radius));
+        }
+
+        takeDamage(amount) {
+            if (this.iFrames > 0) return;
+            this.health -= amount;
+            this.iFrames = 30; // Half a second of i-frames
+            
+            // Screen shake effect
+            document.getElementById('game-container').style.transform = `translate(${Utils.rand(-5,5)}px, ${Utils.rand(-5,5)}px)`;
+            setTimeout(() => { document.getElementById('game-container').style.transform = 'translate(0,0)'; }, 50);
+
+            if (this.health <= 0) {
+                this.health = 0;
+                endGame();
+            }
+            updateHUD();
+        }
+
+        gainExp(amount) {
+            this.exp += amount;
+            if (this.exp >= this.expToNextLevel) {
+                this.exp -= this.expToNextLevel; 
+                this.level++;
+                this.expToNextLevel = Math.floor(this.expToNextLevel * 1.3);
+                triggerLevelUp();
+            }
+            updateHUD();
+        }
+
+        draw(ctx) {
+            // Draw Enzyme Aura
+            if (this.weapons.enzymes.level > 0) {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.weapons.enzymes.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(168, 85, 247, 0.15)'; 
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(168, 85, 247, 0.4)';
+                ctx.stroke();
+            }
+
+            // Draw T-Cells
+            if (this.weapons.tcells.level > 0) {
+                const count = this.weapons.tcells.count;
+                const r = this.weapons.tcells.radius;
+                for (let i = 0; i < count; i++) {
+                    let angle = this.weapons.tcells.angle + (i * (Math.PI * 2 / count));
+                    let ox = this.x + Math.cos(angle) * r;
+                    let oy = this.y + Math.sin(angle) * r;
+                    
+                    ctx.beginPath();
+                    ctx.arc(ox, oy, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = '#60a5fa'; // Blue T-cell
+                    ctx.fill();
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    // Collision check for T-Cells
+                    if (GAME_STATE === 'PLAYING') {
+                        for (let e of enemies) {
+                            if (e.iFrames <= 0 && Utils.dist(ox, oy, e.x, e.y) < 6 + e.radius) {
+                                e.takeDamage(this.weapons.tcells.damage);
+                                e.iFrames = 15; 
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Draw Macrophage (Player Body)
+            const time = Date.now() / 200;
+            
+            // Membrane (Wobbly)
+            ctx.beginPath();
+            for(let i = 0; i <= Math.PI * 2; i += 0.2) {
+                let wobble = Math.sin(time + i * 4) * 2;
+                if(this.iFrames > 0) wobble += Utils.rand(-2, 2); // Jitter when hurt
+                let r = this.radius + wobble;
+                let px = this.x + Math.cos(i) * r;
+                let py = this.y + Math.sin(i) * r;
+                if(i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = (this.iFrames > 0 && Math.floor(Date.now() / 100) % 2 === 0) ? '#fca5a5' : 'rgba(255, 255, 255, 0.8)';
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Nucleus
+            ctx.beginPath();
+            ctx.arc(this.x - 2, this.y - 2, this.radius * 0.45, 0, Math.PI * 2);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fill();
+
+            // Simple directional organelle
+            let faceDx = joystick.active ? joystick.deltaX : (keys.d - keys.a);
+            let faceDy = joystick.active ? joystick.deltaY : (keys.s - keys.w);
+            if(faceDx === 0 && faceDy === 0) faceDx = 1; 
+            let angle = Math.atan2(faceDy, faceDx);
+            ctx.beginPath();
+            ctx.arc(this.x + Math.cos(angle)*8, this.y + Math.sin(angle)*8, 3, 0, Math.PI*2);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fill();
+        }
+    }
+
+    class Enemy {
+        constructor(x, y, type, multiplier) {
+            this.x = x;
+            this.y = y;
+            this.type = type; // 'virus', 'bacteria', 'parasite'
+            this.iFrames = 0;
+            this.rotation = Utils.rand(0, Math.PI * 2);
+
+            if (type === 'virus') {
+                this.radius = 9;
+                this.speed = Utils.rand(1.8, 2.8);
+                this.health = 10 * multiplier;
+                this.damage = 5;
+                this.color = '#84cc16'; // Lime green
+                this.expValue = 1;
+            } else if (type === 'bacteria') {
+                this.radius = 12;
+                this.speed = Utils.rand(0.9, 1.4);
+                this.health = 25 * multiplier;
+                this.damage = 10;
+                this.color = '#a855f7'; // Purple
+                this.expValue = 2;
+            } else { // parasite
+                this.radius = 22;
+                this.speed = Utils.rand(0.4, 0.7);
+                this.health = 100 * multiplier;
+                this.damage = 20;
+                this.color = '#b91c1c'; // Dark Red
+                this.expValue = 5;
+            }
+            this.maxHealth = this.health;
+            this.spinSpeed = Utils.rand(-0.05, 0.05);
+        }
+
+        update() {
+            if (this.iFrames > 0) this.iFrames--;
+            this.rotation += this.spinSpeed;
+
+            // Move towards player
+            let angle = Math.atan2(player.y - this.y, player.x - this.x);
+            this.x += Math.cos(angle) * this.speed;
+            this.y += Math.sin(angle) * this.speed;
+
+            // Soft collision
+            for (let i = Math.max(0, enemies.indexOf(this) - 5); i < enemies.length; i++) {
+                let other = enemies[i];
+                if (other !== this) {
+                    let d = Utils.dist(this.x, this.y, other.x, other.y);
+                    let minD = this.radius + other.radius;
+                    if (d < minD && d > 0) {
+                        let pushAngle = Math.atan2(this.y - other.y, this.x - other.x);
+                        let overlap = (minD - d) * 0.05;
+                        this.x += Math.cos(pushAngle) * overlap;
+                        this.y += Math.sin(pushAngle) * overlap;
+                    }
+                }
+            }
+        }
+
+        takeDamage(amount) {
+            this.health -= amount;
+            floatingTexts.push(new FloatingText(this.x, this.y, Math.floor(amount)));
+            particles.push(new SimpleParticle(this.x, this.y, this.color));
+
+            if (this.health <= 0) {
+                this.die();
+            }
+        }
+
+        die() {
+            killCount++;
+            ui.killText.innerText = `Pathogens: ${killCount}`;
+            nutrients.push(new Nutrient(this.x, this.y, this.expValue));
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rotation);
+            
+            ctx.fillStyle = this.color;
+            ctx.strokeStyle = '#111';
+            ctx.lineWidth = 1;
+
+            if (this.type === 'virus') {
+                // Spiky circle
+                ctx.beginPath();
+                for(let i=0; i<Math.PI*2; i+=Math.PI/4) {
+                    ctx.lineTo(Math.cos(i)*this.radius, Math.sin(i)*this.radius);
+                    ctx.lineTo(Math.cos(i+Math.PI/8)*(this.radius+4), Math.sin(i+Math.PI/8)*(this.radius+4));
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else if (this.type === 'bacteria') {
+                // Pill shape
+                ctx.beginPath();
+                ctx.roundRect(-this.radius*1.2, -this.radius*0.6, this.radius*2.4, this.radius*1.2, this.radius*0.6);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                // Parasite blob
+                ctx.beginPath();
+                for(let i=0; i<Math.PI*2; i+=Math.PI/3) {
+                    let r = this.radius + Math.sin(i*3)*3;
+                    if(i===0) ctx.moveTo(Math.cos(i)*r, Math.sin(i)*r);
+                    else ctx.lineTo(Math.cos(i)*r, Math.sin(i)*r);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                
+                // Health bar for parasites
+                ctx.rotate(-this.rotation); // reset rotation for health bar
+                if (this.health < this.maxHealth) {
+                    ctx.fillStyle = '#450a0a';
+                    ctx.fillRect(-15, -30, 30, 4);
+                    ctx.fillStyle = '#22c55e';
+                    ctx.fillRect(-15, -30, 30 * (this.health/this.maxHealth), 4);
+                }
+            }
+            
+            ctx.restore();
+        }
+    }
+
+    class Antibody {
+        constructor(x, y, dx, dy, angle, damage) {
+            this.x = x;
+            this.y = y;
+            this.dx = dx;
+            this.dy = dy;
+            this.angle = angle;
+            this.damage = damage;
+            this.radius = 5;
+            this.life = 100;
+        }
+
+        update() {
+            this.x += this.dx;
+            this.y += this.dy;
+            this.life--;
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle);
+            
+            ctx.strokeStyle = '#fef08a'; // Yellow antibody
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            // Draw 'Y' shape
+            ctx.beginPath();
+            ctx.moveTo(-6, 0); // Tail
+            ctx.lineTo(2, 0);  // Stem
+            ctx.moveTo(2, 0);
+            ctx.lineTo(6, -4); // Arm 1
+            ctx.moveTo(2, 0);
+            ctx.lineTo(6, 4);  // Arm 2
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+    }
+
+    class Nutrient {
+        constructor(x, y, value) {
+            this.x = x;
+            this.y = y;
+            this.value = value;
+            this.radius = value > 2 ? 5 : 3;
+            // Proteins / ATP colors
+            this.color = value > 2 ? '#fcd34d' : (value === 2 ? '#6ee7b7' : '#93c5fd');
+            this.bobOffset = Utils.rand(0, Math.PI*2);
+        }
+
+        update() {
+            let magnetRange = 100 + (player.level * 2); 
+            let d = Utils.dist(this.x, this.y, player.x, player.y);
+            
+            if (d < magnetRange) {
+                let speed = 6 * (1 - (d / magnetRange)); 
+                speed = Math.max(speed, 2);
+                let angle = Math.atan2(player.y - this.y, player.x - this.x);
+                this.x += Math.cos(angle) * speed;
+                this.y += Math.sin(angle) * speed;
+            }
+        }
+
+        draw(ctx) {
+            let bob = Math.sin(Date.now() / 200 + this.bobOffset) * 2;
+            
+            ctx.beginPath();
+            ctx.arc(this.x, this.y + bob, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = this.color;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    class CytokineBomb {
+        constructor(x, y, damage, radius) {
+            this.x = x;
+            this.y = y;
+            this.damage = damage;
+            this.radius = radius;
+            this.life = 600; // 10 seconds
+            this.active = false;
+            this.activationTimer = 30; // 0.5 sec to arm
+            this.pulse = 0;
+        }
+
+        update() {
+            if (this.activationTimer > 0) this.activationTimer--;
+            else this.active = true;
+            this.life--;
+            this.pulse += 0.1;
+        }
+
+        draw(ctx) {
+            let r = 5 + Math.sin(this.pulse) * 1.5;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+            ctx.fillStyle = this.active ? '#fb923c' : '#a1a1aa';
+            ctx.fill();
+            
+            if (this.active) {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(251, 146, 60, 0.15)';
+                ctx.stroke();
+            }
+        }
+    }
+
+    class FloatingText {
+        constructor(x, y, text) {
+            this.x = x + Utils.rand(-10, 10);
+            this.y = y + Utils.rand(-10, 10);
+            this.text = text;
+            this.life = 40;
+            this.opacity = 1;
+        }
+
+        update() {
+            this.y -= 1; 
+            this.life--;
+            this.opacity = this.life / 40;
+        }
+
+        draw(ctx) {
+            ctx.globalAlpha = Math.max(0, this.opacity);
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 2;
+            ctx.strokeText(this.text, this.x, this.y);
+            ctx.fillText(this.text, this.x, this.y);
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    class SimpleParticle {
+        constructor(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.color = color;
+            this.size = Utils.rand(3, 8);
+            this.dx = Utils.rand(-2, 2);
+            this.dy = Utils.rand(-2, 2);
+            this.life = 20;
+        }
+        update() {
+            this.x += this.dx;
+            this.y += this.dy;
+            this.life--;
+            this.size *= 0.9;
+        }
+        draw(ctx) {
+            ctx.globalAlpha = Math.max(0, this.life / 20);
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    class RingParticle {
+        constructor(x, y, maxRadius, color) {
+            this.x = x;
+            this.y = y;
+            this.radius = 10;
+            this.maxRadius = maxRadius;
+            this.color = color;
+            this.life = 15;
+            this.maxLife = 15;
+        }
+        update() {
+            this.radius += (this.maxRadius - this.radius) * 0.2;
+            this.life--;
+        }
+        draw(ctx) {
+            ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    /** --- CORE GAME LOGIC --- **/
+
+    function initGame() {
+        player = new Player();
+        enemies = [];
+        projectiles = [];
+        nutrients = [];
+        bombs = [];
+        floatingTexts = [];
+        particles = [];
+        gameTimer = 0;
+        killCount = 0;
+        
+        ui.expBar.style.width = '0%';
+        updateHUD();
+    }
+
+    function startGame() {
+        initGame();
+        GAME_STATE = 'PLAYING';
+        screens.menu.classList.add('hidden');
+        screens.gameover.classList.add('hidden');
+        screens.hud.classList.remove('hidden');
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+        GAME_STATE = 'GAMEOVER';
+        screens.hud.classList.add('hidden');
+        screens.gameover.classList.remove('hidden');
+        ui.finalStats.innerText = `You defended the host for ${Utils.formatTime(gameTimer)} and eradicated ${killCount} pathogens before cell death. Reached Evolution Level ${player.level}.`;
+    }
+
+    function resetToMenu() {
+        screens.gameover.classList.add('hidden');
+        screens.menu.classList.remove('hidden');
+        GAME_STATE = 'MENU';
+        ctx.clearRect(0, 0, canvas.width, canvas.height); 
+    }
+
+    function spawnEnemy() {
+        const baseSpawnRate = 0.02; 
+        const timeMultiplier = 1 + (gameTimer / 60); 
+        
+        if (Math.random() < baseSpawnRate * timeMultiplier && enemies.length < 300) {
+            const angle = Math.random() * Math.PI * 2;
+            const r = Math.max(canvas.width, canvas.height) / 2 + 50;
+            const ex = player.x + Math.cos(angle) * r;
+            const ey = player.y + Math.sin(angle) * r;
+
+            let type = 'virus';
+            let rNum = Math.random();
+            if (gameTimer > 30 && rNum > 0.7) type = 'bacteria';
+            if (gameTimer > 60 && rNum > 0.9) type = 'parasite';
+            if (gameTimer > 120 && rNum > 0.8) type = 'parasite'; 
+
+            enemies.push(new Enemy(ex, ey, type, 1 + (gameTimer/120)));
+        }
+    }
+
+    function checkCollisions() {
+        // Projectiles (Antibodies) hitting enemies
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            let p = projectiles[i];
+            let hit = false;
+            
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                let e = enemies[j];
+                if (Utils.dist(p.x, p.y, e.x, e.y) < p.radius + e.radius) {
+                    e.takeDamage(p.damage);
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit) projectiles.splice(i, 1);
+        }
+
+        // Bombs (Cytokines) hitting enemies
+        for (let i = bombs.length - 1; i >= 0; i--) {
+            let b = bombs[i];
+            if (!b.active) continue;
+            let triggered = false;
+            for (let e of enemies) {
+                if (Utils.dist(b.x, b.y, e.x, e.y) < b.radius * 0.5) { 
+                    triggered = true;
+                    break;
+                }
+            }
+            if (triggered) {
+                particles.push(new RingParticle(b.x, b.y, b.radius, '#fb923c'));
+                for (let e of enemies) {
+                    if (Utils.dist(b.x, b.y, e.x, e.y) < b.radius + e.radius) {
+                        e.takeDamage(b.damage);
+                    }
+                }
+                bombs.splice(i, 1);
+            }
+        }
+
+        // Player absorbing Nutrients
+        for (let i = nutrients.length - 1; i >= 0; i--) {
+            let n = nutrients[i];
+            if (Utils.dist(player.x, player.y, n.x, n.y) < player.radius + n.radius + 10) {
+                player.gainExp(n.value);
+                nutrients.splice(i, 1);
+            }
+        }
+
+        // Enemies hitting player
+        for (let e of enemies) {
+            if (Utils.dist(player.x, player.y, e.x, e.y) < player.radius + e.radius - 5) { 
+                player.takeDamage(e.damage);
+            }
+        }
+    }
+
+    function updateHUD() {
+        ui.expBar.style.width = `${(player.exp / player.expToNextLevel) * 100}%`;
+        ui.healthBar.style.width = `${(player.health / player.maxHealth) * 100}%`;
+        ui.levelText.innerText = `Lv ${player.level}`;
+    }
+
+    /** --- LEVEL UP SYSTEM --- **/
+
+    function triggerLevelUp() {
+        GAME_STATE = 'LEVELUP';
+        screens.levelup.classList.remove('hidden');
+        
+        ui.upgradeChoices.innerHTML = '';
+        
+        let availableIds = Object.keys(UPGRADES_DATA).filter(id => {
+            if (id === 'speed' || id === 'maxHealth' || id === 'repair') return true; 
+            return player.weapons[id].level < UPGRADES_DATA[id].maxLevel;
+        });
+
+        availableIds.sort(() => 0.5 - Math.random());
+        const choices = availableIds.slice(0, 3);
+
+        if (choices.length === 0) {
+            choices.push('repair');
+        }
+
+        choices.forEach(id => {
+            const data = UPGRADES_DATA[id];
+            const currentLevel = (id === 'speed' || id === 'maxHealth' || id === 'repair') ? '' : `(Lv ${player.weapons[id].level} -> ${player.weapons[id].level + 1})`;
+            
+            const card = document.createElement('div');
+            card.className = 'upgrade-card';
+            card.innerHTML = `
+                <h3>${data.name} <span style="font-size:0.8rem; color:#f87171;">${currentLevel}</span></h3>
+                <p>${data.desc}</p>
+            `;
+            card.onclick = () => applyUpgrade(id);
+            ui.upgradeChoices.appendChild(card);
+        });
+    }
+
+    function applyUpgrade(id) {
+        if (id === 'speed') {
+            player.speed *= 1.1;
+        } else if (id === 'maxHealth') {
+            player.maxHealth += 20;
+            player.health = Math.min(player.maxHealth, player.health + 20); 
+        } else if (id === 'repair') {
+            player.health = Math.min(player.maxHealth, player.health + (player.maxHealth * 0.5));
+        } else {
+            let w = player.weapons[id];
+            w.level++;
+            
+            if (id === 'antibodies') {
+                if (w.level % 2 === 0) w.count++; 
+                w.damage += 5;
+            } else if (id === 'enzymes') {
+                w.radius = 60 + (w.level * 15);
+                w.damage = 2 + (w.level * 2);
+            } else if (id === 'tcells') {
+                w.count = w.level; 
+                w.damage = 10 + (w.level * 5);
+            } else if (id === 'cytokine') {
+                w.damage = 40 + (w.level * 15);
+                w.radius = 80 + (w.level * 10);
+                w.cooldown = Math.max(30, 90 - (w.level * 10)); 
+            }
+        }
+
+        updateHUD();
+        screens.levelup.classList.add('hidden');
+        GAME_STATE = 'PLAYING';
+        lastTime = performance.now(); 
+        requestAnimationFrame(gameLoop);
+    }
+
+    /** --- DRAWING / RENDERING --- **/
+
+    function drawBloodVesselGrid(camX, camY) {
+        ctx.strokeStyle = 'rgba(255, 100, 100, 0.05)'; // faint vein-like grid
+        ctx.lineWidth = 1;
+        const gridSize = 120;
+        
+        const startX = Math.floor((camX - canvas.width/2) / gridSize) * gridSize;
+        const startY = Math.floor((camY - canvas.height/2) / gridSize) * gridSize;
+        const endX = startX + canvas.width + gridSize;
+        const endY = startY + canvas.height + gridSize;
+
+        ctx.beginPath();
+        for (let x = startX; x <= endX; x += gridSize) {
+            // Wavy vertical lines
+            ctx.moveTo(x, startY);
+            for(let y = startY; y <= endY; y += 20) {
+                ctx.lineTo(x + Math.sin(y/40)*5, y);
+            }
+        }
+        for (let y = startY; y <= endY; y += gridSize) {
+            // Wavy horizontal lines
+            ctx.moveTo(startX, y);
+            for(let x = startX; x <= endX; x += 20) {
+                ctx.lineTo(x, y + Math.sin(x/40)*5);
+            }
+        }
+        ctx.stroke();
+    }
+
+    /** --- MAIN LOOP --- **/
+
+    let fpsTimer = 0;
+
+    function gameLoop(timestamp) {
+        if (GAME_STATE !== 'PLAYING') return;
+
+        const dt = (timestamp - lastTime) / 1000; 
+        lastTime = timestamp;
+        
+        fpsTimer += dt;
+        if (fpsTimer >= 1) {
+            gameTimer++;
+            ui.timerText.innerText = Utils.formatTime(gameTimer);
+            fpsTimer = 0;
+        }
+
+        // --- UPDATE ---
+        player.update();
+        spawnEnemy();
+        
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            projectiles[i].update();
+            if (projectiles[i].life <= 0) projectiles.splice(i, 1);
+        }
+
+        for (let i = bombs.length - 1; i >= 0; i--) {
+            bombs[i].update();
+            if (bombs[i].life <= 0) bombs.splice(i, 1);
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            enemies[i].update();
+            if (enemies[i].health <= 0) enemies.splice(i, 1); 
+        }
+
+        for (let n of nutrients) n.update();
+        
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            floatingTexts[i].update();
+            if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            particles[i].update();
+            if (particles[i].life <= 0) particles.splice(i, 1);
+        }
+
+        checkCollisions();
+
+        // --- DRAW ---
+        // Clear background
+        ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--bg-dark');
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Radial gradient representing depth of the bloodstream
+        let gradient = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 0, canvas.width/2, canvas.height/2, canvas.width);
+        gradient.addColorStop(0, 'rgba(80, 10, 20, 0)');
+        gradient.addColorStop(1, 'rgba(20, 0, 5, 0.6)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        ctx.translate(Math.floor(canvas.width / 2 - player.x), Math.floor(canvas.height / 2 - player.y));
+
+        drawBloodVesselGrid(player.x, player.y);
+
+        for (let b of bombs) b.draw(ctx);
+        for (let n of nutrients) n.draw(ctx);
+        
+        let characters = [player, ...enemies];
+        characters.sort((a, b) => a.y - b.y);
+        for (let c of characters) c.draw(ctx);
+
+        for (let p of particles) p.draw(ctx);
+        for (let p of projectiles) p.draw(ctx);
+        for (let ft of floatingTexts) ft.draw(ctx);
+
+        ctx.restore(); 
+
+        if (GAME_STATE === 'PLAYING') {
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+
+    /** --- INPUT HANDLING --- **/
+
+    // Keyboard
+    window.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = true; });
+    window.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+
+    // Touch Joystick
+    const joyArea = document.getElementById('joystick-area');
+
+    joyArea.addEventListener('touchstart', (e) => {
+        if (joystick.active || GAME_STATE !== 'PLAYING') return;
+        e.preventDefault(); 
+        const touch = e.changedTouches[0];
+        joystick.active = true;
+        joystick.touchId = touch.identifier;
+        joystick.startX = touch.clientX;
+        joystick.startY = touch.clientY;
+        
+        ui.joyBase.style.display = 'block';
+        ui.joyStick.style.display = 'block';
+        ui.joyBase.style.left = `${touch.clientX}px`;
+        ui.joyBase.style.top = `${touch.clientY}px`;
+        ui.joyStick.style.left = `${touch.clientX}px`;
+        ui.joyStick.style.top = `${touch.clientY}px`;
+    }, { passive: false });
+
+    joyArea.addEventListener('touchmove', (e) => {
+        if (!joystick.active) return;
+        e.preventDefault();
+        
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            const touch = e.changedTouches[i];
+            if (touch.identifier === joystick.touchId) {
+                const maxDist = 40; 
+                let dx = touch.clientX - joystick.startX;
+                let dy = touch.clientY - joystick.startY;
+                
+                joystick.deltaX = dx;
+                joystick.deltaY = dy;
+
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxDist) {
+                    dx = (dx / dist) * maxDist;
+                    dy = (dy / dist) * maxDist;
+                }
+                
+                ui.joyStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                break;
+            }
+        }
+    }, { passive: false });
+
+    function resetJoystick(e) {
+        if (!joystick.active) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === joystick.touchId) {
+                joystick.active = false;
+                joystick.touchId = null;
+                joystick.deltaX = 0;
+                joystick.deltaY = 0;
+                ui.joyBase.style.display = 'none';
+                ui.joyStick.style.display = 'none';
+                ui.joyStick.style.transform = `translate(-50%, -50%)`;
+                break;
+            }
+        }
+    }
+
+    joyArea.addEventListener('touchend', resetJoystick);
+    joyArea.addEventListener('touchcancel', resetJoystick);
+
+</script>
 </body>
 </html>
