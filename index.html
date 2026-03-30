@@ -2,27 +2,377 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AutoGameStudio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retro Nitro Racer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body {
-            background-color: #1e1e1e;
-            color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
             padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
         }
-        h1 {
-            font-size: 2.5rem;
-            text-align: center;
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        canvas {
+            background-color: #333;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+        .btn-control {
+            width: 80px;
+            height: 80px;
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(5px);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 2rem;
+            user-select: none;
+        }
+        .btn-control:active {
+            background: rgba(255,255,255,0.4);
+            transform: scale(0.95);
+        }
+        #mobile-controls {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            pointer-events: none;
         }
     </style>
 </head>
 <body>
-    <h1>The start of something great...</h1>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+        <div class="text-2xl font-bold uppercase tracking-widest">Score: <span id="score-val">0</span></div>
+        <div class="text-sm opacity-80">Speed: <span id="speed-val">0</span> MPH</div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="ui-layer">
+        <div class="interactive bg-black/80 p-8 rounded-2xl text-center border-2 border-yellow-500 max-w-sm">
+            <h1 class="text-5xl font-black text-yellow-500 mb-4 italic">RETRO NITRO</h1>
+            <p class="text-white mb-6">Avoid the other cars! Use arrow keys or touch buttons to steer.</p>
+            <button id="start-btn" class="bg-yellow-500 hover:bg-yellow-400 text-black font-bold py-3 px-8 rounded-full text-xl transition-transform active:scale-95">
+                START ENGINE
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over" class="ui-layer hidden">
+        <div class="interactive bg-red-900/90 p-8 rounded-2xl text-center border-2 border-white max-w-sm">
+            <h2 class="text-4xl font-black text-white mb-2 italic">CRASHED!</h2>
+            <p class="text-white/80 mb-1">Final Score</p>
+            <p id="final-score" class="text-5xl font-bold text-yellow-400 mb-6">0</p>
+            <button id="restart-btn" class="bg-white hover:bg-gray-200 text-red-900 font-bold py-3 px-8 rounded-full text-xl transition-transform active:scale-95">
+                TRY AGAIN
+            </button>
+        </div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls" class="md:hidden">
+        <div class="interactive btn-control" id="ctrl-left">←</div>
+        <div class="interactive btn-control" id="ctrl-right">→</div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over');
+    const hud = document.getElementById('hud');
+    const scoreVal = document.getElementById('score-val');
+    const speedVal = document.getElementById('speed-val');
+    const finalScoreVal = document.getElementById('final-score');
+    
+    // Game state
+    let gameActive = false;
+    let score = 0;
+    let gameSpeed = 5;
+    let animationId;
+    
+    // Config
+    const LANE_COUNT = 3;
+    const CAR_WIDTH = 60;
+    const CAR_HEIGHT = 100;
+    
+    // Car objects
+    const player = {
+        x: 0,
+        y: 0,
+        width: CAR_WIDTH,
+        height: CAR_HEIGHT,
+        lane: 1, // 0, 1, 2
+        targetX: 0,
+        color: '#ff3e3e'
+    };
+
+    let enemies = [];
+    let roadOffset = 0;
+
+    // Input state
+    const keys = {
+        left: false,
+        right: false
+    };
+
+    function init() {
+        resize();
+        window.addEventListener('resize', resize);
+        
+        // Listeners
+        document.getElementById('start-btn').onclick = startGame;
+        document.getElementById('restart-btn').onclick = startGame;
+        
+        window.addEventListener('keydown', e => {
+            if (e.key === 'ArrowLeft') moveLeft();
+            if (e.key === 'ArrowRight') moveRight();
+        });
+
+        // Touch controls
+        document.getElementById('ctrl-left').ontouchstart = (e) => { e.preventDefault(); moveLeft(); };
+        document.getElementById('ctrl-right').ontouchstart = (e) => { e.preventDefault(); moveRight(); };
+        document.getElementById('ctrl-left').onclick = moveLeft;
+        document.getElementById('ctrl-right').onclick = moveRight;
+    }
+
+    function resize() {
+        // Portrait-focused ratio
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.height = h;
+        canvas.width = Math.min(w, 500);
+        
+        // Center player
+        player.y = canvas.height - player.height - 100;
+        updatePlayerTarget();
+        player.x = player.targetX;
+    }
+
+    function updatePlayerTarget() {
+        const laneWidth = canvas.width / LANE_COUNT;
+        player.targetX = (player.lane * laneWidth) + (laneWidth / 2) - (player.width / 2);
+    }
+
+    function moveLeft() {
+        if (player.lane > 0) {
+            player.lane--;
+            updatePlayerTarget();
+        }
+    }
+
+    function moveRight() {
+        if (player.lane < LANE_COUNT - 1) {
+            player.lane++;
+            updatePlayerTarget();
+        }
+    }
+
+    function spawnEnemy() {
+        const lane = Math.floor(Math.random() * LANE_COUNT);
+        const laneWidth = canvas.width / LANE_COUNT;
+        const x = (lane * laneWidth) + (laneWidth / 2) - (CAR_WIDTH / 2);
+        
+        // Random color for variety
+        const colors = ['#3498db', '#f1c40f', '#9b59b6', '#1abc9c', '#e67e22'];
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        
+        enemies.push({
+            x,
+            y: -CAR_HEIGHT,
+            width: CAR_WIDTH,
+            height: CAR_HEIGHT,
+            color,
+            speedOffset: Math.random() * 2
+        });
+    }
+
+    function startGame() {
+        score = 0;
+        gameSpeed = 5;
+        enemies = [];
+        player.lane = 1;
+        updatePlayerTarget();
+        player.x = player.targetX;
+        
+        gameActive = true;
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        hud.classList.remove('hidden');
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameOver() {
+        gameActive = false;
+        cancelAnimationFrame(animationId);
+        finalScoreVal.innerText = Math.floor(score);
+        gameOverScreen.classList.remove('hidden');
+    }
+
+    function drawPlayer() {
+        // Interpolate position for smooth movement
+        player.x += (player.targetX - player.x) * 0.2;
+        
+        // Draw Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(player.x + 5, player.y + 5, player.width, player.height);
+        
+        // Body
+        ctx.fillStyle = player.color;
+        ctx.beginPath();
+        ctx.roundRect(player.x, player.y, player.width, player.height, 10);
+        ctx.fill();
+
+        // Windshield
+        ctx.fillStyle = '#cdf';
+        ctx.fillRect(player.x + 10, player.y + 20, player.width - 20, 15);
+        
+        // Racing stripes
+        ctx.fillStyle = 'white';
+        ctx.fillRect(player.x + player.width/2 - 5, player.y, 2, player.height);
+        ctx.fillRect(player.x + player.width/2 + 3, player.y, 2, player.height);
+    }
+
+    function drawEnemy(enemy) {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(enemy.x + 5, enemy.y + 5, enemy.width, enemy.height);
+
+        ctx.fillStyle = enemy.color;
+        ctx.beginPath();
+        ctx.roundRect(enemy.x, enemy.y, enemy.width, enemy.height, 8);
+        ctx.fill();
+        
+        // Windshield
+        ctx.fillStyle = '#222';
+        ctx.fillRect(enemy.x + 10, enemy.y + enemy.height - 35, enemy.width - 20, 15);
+    }
+
+    function drawRoad() {
+        // Asphalt
+        ctx.fillStyle = '#444';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // Lane markers
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.setLineDash([40, 40]);
+        ctx.lineWidth = 4;
+        
+        roadOffset = (roadOffset + gameSpeed) % 80;
+        
+        for (let i = 1; i < LANE_COUNT; i++) {
+            const x = (canvas.width / LANE_COUNT) * i;
+            ctx.beginPath();
+            ctx.moveTo(x, -80 + roadOffset);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+        }
+        
+        // Side grass
+        ctx.fillStyle = '#2d5a27';
+        ctx.fillRect(0, 0, 10, canvas.height);
+        ctx.fillRect(canvas.width - 10, 0, 10, canvas.height);
+    }
+
+    function update() {
+        score += gameSpeed / 10;
+        gameSpeed += 0.001; // Constant acceleration
+        
+        scoreVal.innerText = Math.floor(score);
+        speedVal.innerText = Math.floor(gameSpeed * 15);
+        
+        // Enemy spawning logic
+        if (Math.random() < 0.02) {
+            // Ensure we don't spawn too many or on top of each other
+            if (enemies.length === 0 || enemies[enemies.length-1].y > 200) {
+                spawnEnemy();
+            }
+        }
+        
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            e.y += gameSpeed - 1 + e.speedOffset;
+            
+            // Collision Detection
+            if (
+                player.x < e.x + e.width - 10 &&
+                player.x + player.width - 10 > e.x &&
+                player.y < e.y + e.height - 10 &&
+                player.y + player.height - 10 > e.y
+            ) {
+                gameOver();
+            }
+            
+            // Remove off-screen
+            if (e.y > canvas.height) {
+                enemies.splice(i, 1);
+            }
+        }
+    }
+
+    function gameLoop() {
+        if (!gameActive) return;
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        drawRoad();
+        enemies.forEach(drawEnemy);
+        drawPlayer();
+        
+        update();
+        
+        animationId = requestAnimationFrame(gameLoop);
+    }
+
+    // Start system
+    window.onload = init;
+</script>
+
 </body>
 </html>
