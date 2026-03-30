@@ -3,26 +3,575 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AutoGameStudio</title>
+    <title>Dragon Quest Lite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
         body {
-            background-color: #1e1e1e;
-            color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            background-color: #1a1a1a;
+            font-family: 'Press Start 2P', cursive;
+            color: white;
+            image-rendering: pixelated;
+            user-select: none;
         }
-        h1 {
-            font-size: 2.5rem;
-            text-align: center;
+        .dq-border {
+            border: 4px solid white;
+            box-shadow: inset 0 0 0 4px #000;
+            background: black;
+        }
+        .btn-action {
+            transition: all 0.1s;
+            cursor: pointer;
+            padding: 4px;
+        }
+        .btn-action:hover {
+            color: #ffff00;
+            background: #222;
+        }
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+        .game-container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .log-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .log-container::-webkit-scrollbar-track {
+            background: #000;
+        }
+        .log-container::-webkit-scrollbar-thumb {
+            background: #fff;
+        }
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .boss-glow {
+            filter: drop-shadow(0 0 10px rgba(255, 0, 0, 0.8));
         }
     </style>
 </head>
-<body>
-    <h1>The start of something great...</h1>
+<body class="p-4 flex flex-col items-center min-h-screen">
+
+    <div class="game-container w-full space-y-4">
+        
+        <!-- Header / Status Bar -->
+        <div class="dq-border p-4 flex justify-between items-center text-[10px] md:text-xs">
+            <div>
+                <p>HERO LV:<span id="lvl">1</span></p>
+                <p>G: <span id="gold">0</span></p>
+                <p class="text-gray-400 mt-1 text-[8px]">W: <span id="eq-wep">None</span></p>
+                <p class="text-gray-400 text-[8px]">A: <span id="eq-arm">None</span></p>
+                <p class="text-yellow-400 text-[8px]">R: <span id="eq-rel">None</span></p>
+            </div>
+            <div class="text-right">
+                <p>HP: <span id="hp">20</span>/<span id="maxhp">20</span></p>
+                <p>MP: <span id="mp">5</span>/<span id="maxmp">5</span></p>
+                <p>ATK: <span id="total-atk">6</span></p>
+                <p>DEF: <span id="total-def">3</span></p>
+            </div>
+        </div>
+
+        <!-- Main Viewport (Visuals) -->
+        <div id="viewport" class="dq-border h-64 relative flex flex-col items-center justify-center overflow-hidden">
+            <div id="location-label" class="absolute top-2 left-2 text-[10px] text-gray-400 uppercase">TOWN</div>
+            
+            <!-- Monster Display -->
+            <div id="monster-sprite" class="hidden flex flex-col items-center fade-in">
+                <div id="enemy-svg-container" class="w-32 h-32 mb-2">
+                    <svg viewBox="0 0 100 100" class="w-full h-full" id="monster-svg">
+                        <path id="monster-path" d="M20,80 Q50,20 80,80 Z" fill="#4a90e2" stroke="white" stroke-width="2"/>
+                        <circle cx="40" cy="65" r="3" fill="white" />
+                        <circle cx="60" cy="65" r="3" fill="white" />
+                        <path d="M45,75 Q50,80 55,75" stroke="white" fill="none" />
+                    </svg>
+                </div>
+                <p id="monster-name" class="text-xs uppercase">SLIME</p>
+            </div>
+
+            <!-- Town/Location Display -->
+            <div id="town-sprite" class="flex flex-col items-center">
+                <div id="town-emoji" class="text-6xl mb-4">🏰</div>
+                <p id="town-name" class="text-xs uppercase">TOWN OF TANTAGEL</p>
+            </div>
+
+            <!-- Traveling/Wilderness View -->
+            <div id="wilderness-sprite" class="hidden flex flex-col items-center">
+                <div class="text-6xl mb-4">🌲</div>
+                <p class="text-xs uppercase">THE WILDERNESS</p>
+            </div>
+        </div>
+
+        <!-- Message Log -->
+        <div id="log" class="dq-border h-32 p-3 text-[10px] leading-relaxed overflow-y-auto log-container space-y-1">
+            <p>Welcome, HERO!</p>
+            <p>The Dragonlord threatens the land.</p>
+        </div>
+
+        <!-- Control Menu -->
+        <div class="dq-border p-4 grid grid-cols-2 gap-2 text-[10px] md:text-xs min-h-[120px]">
+            <!-- Town Mode Controls -->
+            <div id="explore-menu" class="contents">
+                <div onclick="game.explore()" class="btn-action">▶ EXPLORE</div>
+                <div onclick="game.challengeBoss()" class="btn-action text-red-500">▶ CHALLENGE BOSS</div>
+                <div onclick="game.talk()" class="btn-action">▶ TALK</div>
+                <div onclick="game.shopMenu()" class="btn-action">▶ SHOP</div>
+                <div onclick="game.rest()" class="btn-action">▶ REST (5G)</div>
+                <div onclick="game.travelMenu()" class="btn-action">▶ TRAVEL</div>
+            </div>
+
+            <!-- Shop Menu -->
+            <div id="shop-menu" class="hidden contents"></div>
+
+            <!-- Travel Menu -->
+            <div id="travel-menu" class="hidden contents">
+                <div onclick="game.moveTo(0)" class="btn-action">▶ TANTAGEL</div>
+                <div onclick="game.moveTo(1)" class="btn-action">▶ RIMULDAR</div>
+                <div onclick="game.moveTo(2)" class="btn-action">▶ CANTLIN</div>
+                <div onclick="game.backToTown()" class="btn-action text-gray-400">▶ BACK</div>
+            </div>
+
+            <!-- Battle Mode Controls -->
+            <div id="battle-menu" class="hidden contents">
+                <div onclick="game.attack()" class="btn-action">▶ FIGHT</div>
+                <div onclick="game.magicMenu()" class="btn-action">▶ MAGIC</div>
+                <div onclick="game.run()" class="btn-action">▶ RUN</div>
+                <div onclick="game.itemMenu()" class="btn-action">▶ ITEM</div>
+            </div>
+
+            <!-- Magic Sub-menu -->
+            <div id="magic-menu" class="hidden contents">
+                <div onclick="game.cast('heal')" class="btn-action">▶ HEAL (3MP)</div>
+                <div onclick="game.cast('fire')" class="btn-action">▶ FIRE (4MP)</div>
+                <div onclick="game.backToBattle()" class="btn-action">▶ BACK</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const monsterTypes = [
+            { name: "SLIME", hp: 5, atk: 2, def: 1, xp: 2, gold: 2, color: "#4a90e2", d: "M20,80 Q50,20 80,80 Z" },
+            { name: "DRAKEE", hp: 8, atk: 4, def: 2, xp: 4, gold: 5, color: "#8b5cf6", d: "M10,50 L30,40 L50,60 L70,40 L90,50 L50,90 Z" },
+            { name: "GHOST", hp: 12, atk: 6, def: 3, xp: 8, gold: 10, color: "#ffffff", d: "M30,90 Q30,20 70,20 Q70,90 50,80 Z" },
+            { name: "KNIGHT", hp: 25, atk: 12, def: 6, xp: 20, gold: 30, color: "#94a3b8", d: "M30,30 L70,30 L70,80 L30,80 Z M40,20 L60,20 L60,30 L40,30 Z" },
+            { name: "GOLEM", hp: 45, atk: 20, def: 12, xp: 50, gold: 60, color: "#b45309", d: "M25,25 L75,25 L75,75 L25,75 Z" },
+            { name: "DRAGON", hp: 100, atk: 35, def: 20, xp: 200, gold: 300, color: "#ef4444", d: "M20,80 Q10,30 50,20 Q90,30 80,80 L50,60 Z" }
+        ];
+
+        const bosses = [
+            { 
+                name: "GREEN DRAGON", 
+                hp: 120, atk: 25, def: 10, xp: 500, gold: 1000, color: "#22c55e", 
+                d: "M20,80 Q10,20 50,10 Q90,20 80,80 L50,70 Z",
+                relic: { name: "Dragon Eye", atk: 10, def: 5 },
+                story: "The dragon's eye glows. 'The key to the final gate lies in the city of walls...'",
+                pattern: (turn, self) => {
+                    if (turn % 3 === 0) return { type: 'aoe', msg: "GREEN DRAGON breathes fire!", dmgMult: 1.5 };
+                    return { type: 'normal' };
+                }
+            },
+            { 
+                name: "AXE KNIGHT", 
+                hp: 250, atk: 45, def: 25, xp: 1500, gold: 3000, color: "#64748b", 
+                d: "M30,10 L70,10 L80,90 L20,90 Z",
+                relic: { name: "Thunder Axe", atk: 25, def: 0 },
+                story: "The knight falls. 'Only one with the Thunder Axe may crack the Dragonlord's scales.'",
+                pattern: (turn, self) => {
+                    if (turn % 2 === 0) {
+                        self.nextAttackMult = 2;
+                        return { type: 'buff', msg: "AXE KNIGHT is focusing his strength!" };
+                    }
+                    return { type: 'normal' };
+                }
+            },
+            { 
+                name: "THE GOLEM", 
+                hp: 500, atk: 60, def: 50, xp: 5000, gold: 10000, color: "#78350f", 
+                d: "M10,10 L90,10 L90,90 L10,90 Z",
+                relic: { name: "Golem Heart", atk: 0, def: 40 },
+                story: "The Golem crumbles. 'The Dragonlord's castle floats beyond the southern sea...'",
+                pattern: (turn, self) => {
+                    if (Math.random() < 0.25) return { type: 'stun', msg: "THE GOLEM slams the ground! You are stunned!" };
+                    return { type: 'normal' };
+                }
+            }
+        ];
+
+        const weapons = [
+            { name: "Bamboo Pole", atk: 2, price: 10 },
+            { name: "Copper Sword", atk: 6, price: 50 },
+            { name: "Iron Axe", atk: 12, price: 150 },
+            { name: "Steel Sword", atk: 20, price: 500 },
+            { name: "Erdrick Blade", atk: 40, price: 2000 }
+        ];
+
+        const armors = [
+            { name: "Cloth Suit", def: 2, price: 15 },
+            { name: "Leather Suit", def: 5, price: 60 },
+            { name: "Chain Mail", def: 10, price: 200 },
+            { name: "Full Plate", def: 18, price: 600 },
+            { name: "Erdrick Armor", def: 30, price: 2500 }
+        ];
+
+        const towns = [
+            { 
+                name: "TANTAGEL", emoji: "🏰", danger: 1, npc: "King Lorik",
+                dialogue: ["Save the world, Hero!", "The Green Dragon guards the path."],
+                shop: { weapons: [0, 1], armors: [0, 1] }
+            },
+            { 
+                name: "RIMULDAR", emoji: "🏘️", danger: 3, npc: "Wise Man",
+                dialogue: ["Beware the Axe Knight in the woods."],
+                shop: { weapons: [1, 2], armors: [1, 2] }
+            },
+            { 
+                name: "CANTLIN", emoji: "🛡️", danger: 5, npc: "Blacksmith",
+                dialogue: ["The Golem is invincible to normal blades."],
+                shop: { weapons: [3, 4], armors: [3, 4] }
+            }
+        ];
+
+        class RPGGame {
+            constructor() {
+                this.player = {
+                    lvl: 1, hp: 20, maxHp: 20, mp: 5, maxMp: 5,
+                    baseAtk: 4, baseDef: 2, weapon: null, armor: null, relic: null,
+                    xp: 0, gold: 20, nextLvl: 15, location: 0
+                };
+                this.enemy = null;
+                this.inBattle = false;
+                this.traveling = false;
+                this.turnCount = 0;
+                this.playerStunned = false;
+                this.updateUI();
+            }
+
+            log(msg, color = 'white') {
+                const logEl = document.getElementById('log');
+                const p = document.createElement('p');
+                p.textContent = msg;
+                p.style.color = color;
+                logEl.appendChild(p);
+                logEl.scrollTop = logEl.scrollHeight;
+            }
+
+            get totalAtk() {
+                return this.player.baseAtk + 
+                       (this.player.weapon ? this.player.weapon.atk : 0) + 
+                       (this.player.relic ? this.player.relic.atk : 0);
+            }
+
+            get totalDef() {
+                return this.player.baseDef + 
+                       (this.player.armor ? this.player.armor.def : 0) + 
+                       (this.player.relic ? this.player.relic.def : 0);
+            }
+
+            updateUI() {
+                document.getElementById('hp').textContent = this.player.hp;
+                document.getElementById('maxhp').textContent = this.player.maxHp;
+                document.getElementById('mp').textContent = this.player.mp;
+                document.getElementById('maxmp').textContent = this.player.maxMp;
+                document.getElementById('lvl').textContent = this.player.lvl;
+                document.getElementById('gold').textContent = this.player.gold;
+                document.getElementById('total-atk').textContent = this.totalAtk;
+                document.getElementById('total-def').textContent = this.totalDef;
+                
+                document.getElementById('eq-wep').textContent = this.player.weapon ? this.player.weapon.name : "None";
+                document.getElementById('eq-arm').textContent = this.player.armor ? this.player.armor.name : "None";
+                document.getElementById('eq-rel').textContent = this.player.relic ? this.player.relic.name : "None";
+
+                const townSprite = document.getElementById('town-sprite');
+                const monsterSprite = document.getElementById('monster-sprite');
+                const wildernessSprite = document.getElementById('wilderness-sprite');
+                const locLabel = document.getElementById('location-label');
+
+                if (this.inBattle) {
+                    this.showMenu('battle-menu');
+                    townSprite.classList.add('hidden');
+                    wildernessSprite.classList.add('hidden');
+                    monsterSprite.classList.remove('hidden');
+                    locLabel.textContent = "BATTLE!";
+                } else if (this.traveling) {
+                    this.showMenu('none');
+                    townSprite.classList.add('hidden');
+                    wildernessSprite.classList.remove('hidden');
+                    monsterSprite.classList.add('hidden');
+                    locLabel.textContent = "TRAVELING";
+                } else {
+                    const town = towns[this.player.location];
+                    document.getElementById('town-emoji').textContent = town.emoji;
+                    document.getElementById('town-name').textContent = "TOWN OF " + town.name;
+                    locLabel.textContent = town.name;
+                    townSprite.classList.remove('hidden');
+                    wildernessSprite.classList.add('hidden');
+                    monsterSprite.classList.add('hidden');
+                    if (document.getElementById('travel-menu').classList.contains('hidden') && 
+                        document.getElementById('shop-menu').classList.contains('hidden')) {
+                        this.showMenu('explore-menu');
+                    }
+                }
+            }
+
+            showMenu(menuId) {
+                ['explore-menu', 'battle-menu', 'magic-menu', 'travel-menu', 'shop-menu'].forEach(id => {
+                    document.getElementById(id).classList.add('hidden');
+                });
+                if (menuId !== 'none') document.getElementById(menuId).classList.remove('hidden');
+            }
+
+            talk() {
+                const town = towns[this.player.location];
+                this.log(`${town.npc}: "${town.dialogue[Math.floor(Math.random() * town.dialogue.length)]}"`);
+            }
+
+            shopMenu() {
+                const town = towns[this.player.location];
+                const shopEl = document.getElementById('shop-menu');
+                shopEl.innerHTML = '';
+                this.log(`Welcome to the ${town.name} shop!`);
+
+                [...town.shop.weapons.map(i => ({t:'weapon', ...weapons[i]})), 
+                 ...town.shop.armors.map(i => ({t:'armor', ...armors[i]}))].forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'btn-action';
+                    div.innerHTML = `▶ ${item.name} (${item.price}G)`;
+                    div.onclick = () => this.buyItem(item.t, item);
+                    shopEl.appendChild(div);
+                });
+
+                const backBtn = document.createElement('div');
+                backBtn.className = 'btn-action text-gray-400';
+                backBtn.innerHTML = '▶ BACK';
+                backBtn.onclick = () => this.backToTown();
+                shopEl.appendChild(backBtn);
+                this.showMenu('shop-menu');
+            }
+
+            buyItem(type, item) {
+                if (this.player.gold >= item.price) {
+                    this.player.gold -= item.price;
+                    this.player[type] = item;
+                    this.log(`Bought ${item.name}!`);
+                    this.updateUI();
+                } else this.log("Not enough gold.");
+            }
+
+            explore() {
+                this.traveling = true;
+                this.updateUI();
+                setTimeout(() => {
+                    if (Math.random() < 0.7) this.startBattle();
+                    else { this.log("The path is clear."); this.traveling = false; this.updateUI(); }
+                }, 600);
+            }
+
+            challengeBoss() {
+                const boss = bosses[this.player.location];
+                this.log(`CHALLENGE: ${boss.name}!`, '#ef4444');
+                this.startBattle(null, true);
+            }
+
+            startBattle(onWinCallback = null, isBoss = false) {
+                this.onWinCallback = onWinCallback;
+                this.turnCount = 1;
+                this.playerStunned = false;
+
+                if (isBoss) {
+                    this.enemy = { ...bosses[this.player.location], isBoss: true, nextAttackMult: 1 };
+                    document.getElementById('monster-svg').classList.add('boss-glow');
+                } else {
+                    const townDanger = towns[this.player.location].danger;
+                    const idx = Math.max(0, townDanger - 1) + Math.floor(Math.random() * 3);
+                    this.enemy = { ...monsterTypes[Math.min(idx, monsterTypes.length - 1)], isBoss: false };
+                    document.getElementById('monster-svg').classList.remove('boss-glow');
+                }
+
+                this.inBattle = true;
+                this.traveling = false;
+                document.getElementById('monster-path').setAttribute('d', this.enemy.d);
+                document.getElementById('monster-path').setAttribute('fill', this.enemy.color);
+                document.getElementById('monster-name').textContent = this.enemy.name;
+                
+                this.log(`A ${this.enemy.name} appears!`);
+                this.updateUI();
+            }
+
+            attack() {
+                if (!this.inBattle) return;
+                const dmg = Math.max(1, this.totalAtk - this.enemy.def + Math.floor(Math.random() * 3));
+                this.enemy.hp -= dmg;
+                this.log(`HERO hits for ${dmg} damage.`);
+                
+                document.getElementById('viewport').classList.add('shake');
+                setTimeout(() => document.getElementById('viewport').classList.remove('shake'), 400);
+
+                if (this.enemy.hp <= 0) this.winBattle();
+                else setTimeout(() => this.enemyTurn(), 600);
+            }
+
+            magicMenu() { this.showMenu('magic-menu'); }
+            backToBattle() { this.showMenu('battle-menu'); }
+
+            cast(spell) {
+                const cost = spell === 'heal' ? 3 : 4;
+                if (this.player.mp < cost) { this.log("Not enough MP!"); return; }
+                
+                this.player.mp -= cost;
+                if (spell === 'heal') {
+                    const heal = 20 + Math.floor(Math.random() * 10);
+                    this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+                    this.log(`Casts HEAL! Recovered ${heal} HP.`);
+                } else {
+                    const dmg = 20 + Math.floor(Math.random() * 15);
+                    this.enemy.hp -= dmg;
+                    this.log(`Casts FIRE! Deals ${dmg} damage.`);
+                }
+                
+                this.updateUI();
+                if (this.enemy.hp <= 0) this.winBattle();
+                else {
+                    this.backToBattle();
+                    setTimeout(() => this.enemyTurn(), 600);
+                }
+            }
+
+            run() {
+                if (this.enemy.isBoss) { this.log("You cannot run from a boss!"); return; }
+                if (Math.random() > 0.4) { this.log("Escaped!"); this.inBattle = false; this.updateUI(); }
+                else { this.log("Blocked!"); setTimeout(() => this.enemyTurn(), 600); }
+            }
+
+            enemyTurn() {
+                if (!this.inBattle) return;
+                
+                let dmg = Math.max(1, (this.enemy.atk * (this.enemy.nextAttackMult || 1)) - this.totalDef);
+                this.enemy.nextAttackMult = 1;
+
+                if (this.enemy.isBoss) {
+                    const action = this.enemy.pattern(this.turnCount, this.enemy);
+                    if (action.type === 'aoe') {
+                        dmg = Math.floor(dmg * action.dmgMult);
+                        this.log(action.msg, '#ef4444');
+                    } else if (action.type === 'buff') {
+                        this.log(action.msg, '#fbbf24');
+                        dmg = 0;
+                    } else if (action.type === 'stun') {
+                        this.log(action.msg, '#a78bfa');
+                        this.playerStunned = true;
+                    }
+                }
+
+                if (dmg > 0) {
+                    this.player.hp -= dmg;
+                    this.log(`${this.enemy.name} deals ${dmg} damage.`);
+                }
+                
+                this.turnCount++;
+                this.updateUI();
+
+                if (this.player.hp <= 0) this.gameOver();
+                else if (this.playerStunned) {
+                    this.playerStunned = false;
+                    this.log("HERO is stunned and skips a turn!");
+                    setTimeout(() => this.enemyTurn(), 1000);
+                }
+            }
+
+            winBattle() {
+                this.log(`${this.enemy.name} defeated!`, '#4ade80');
+                this.log(`Gained ${this.enemy.xp} XP and ${this.enemy.gold}G.`);
+                this.player.xp += this.enemy.xp;
+                this.player.gold += this.enemy.gold;
+                
+                if (this.enemy.isBoss) {
+                    this.log(`RECIEVED: ${this.enemy.relic.name}!`, '#fbbf24');
+                    this.player.relic = this.enemy.relic;
+                    this.log(this.enemy.story, '#60a5fa');
+                }
+
+                this.inBattle = false;
+                if (this.player.xp >= this.player.nextLvl) this.levelUp();
+                
+                if (this.onWinCallback) {
+                    const cb = this.onWinCallback;
+                    this.onWinCallback = null;
+                    cb();
+                } else this.updateUI();
+            }
+
+            levelUp() {
+                this.player.lvl++;
+                this.player.xp -= this.player.nextLvl;
+                this.player.nextLvl = Math.floor(this.player.nextLvl * 1.6);
+                this.player.maxHp += 20;
+                this.player.hp = this.player.maxHp;
+                this.player.maxMp += 8;
+                this.player.mp = this.player.maxMp;
+                this.player.baseAtk += 5;
+                this.player.baseDef += 4;
+                this.log(`LEVEL ${this.player.lvl}! All stats increased!`, '#fbbf24');
+            }
+
+            gameOver() {
+                this.log("THOU ART DEAD.", '#f87171');
+                this.player.hp = this.player.maxHp;
+                this.player.gold = Math.floor(this.player.gold / 2);
+                this.player.location = 0;
+                this.inBattle = false;
+                this.traveling = false;
+                this.updateUI();
+            }
+
+            travelMenu() { this.showMenu('travel-menu'); }
+            backToTown() { this.showMenu('explore-menu'); }
+            moveTo(idx) {
+                if (idx === this.player.location) return;
+                this.log(`Traveling to ${towns[idx].name}...`);
+                this.traveling = true;
+                this.showMenu('none');
+                this.updateUI();
+                let steps = 0;
+                const takeStep = () => {
+                    steps++;
+                    if (Math.random() < 0.6) this.startBattle(() => steps < 2 ? setTimeout(takeStep, 800) : this.arriveAt(idx));
+                    else steps < 2 ? setTimeout(takeStep, 500) : this.arriveAt(idx);
+                };
+                setTimeout(takeStep, 500);
+            }
+            arriveAt(idx) {
+                this.player.location = idx;
+                this.traveling = false;
+                this.log(`Arrived at ${towns[idx].name}!`);
+                this.updateUI();
+            }
+            rest() {
+                if (this.player.gold >= 5) {
+                    this.player.gold -= 5;
+                    this.player.hp = this.player.maxHp;
+                    this.player.mp = this.player.maxMp;
+                    this.log("HP and MP restored!");
+                    this.updateUI();
+                } else this.log("Need gold.");
+            }
+            itemMenu() { this.log("No items."); }
+        }
+
+        const game = new RPGGame();
+    </script>
 </body>
 </html>
