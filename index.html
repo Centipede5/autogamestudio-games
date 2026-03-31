@@ -3,26 +3,543 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AutoGameStudio</title>
+    <title>Abyssal Descent - Roguelike</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body {
-            background-color: #1e1e1e;
-            color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
             margin: 0;
-            padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
         }
-        h1 {
-            font-size: 2.5rem;
-            text-align: center;
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            max-width: 100%;
+            max-height: 90vh;
+            margin: auto;
+            border: 4px solid #334155;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        .ui-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+        }
+        .stat-bar {
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+        }
+        .heart { color: #ef4444; font-size: 24px; }
+        .message-log {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            max-width: 300px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            pointer-events: none;
         }
     </style>
 </head>
-<body>
-    <h1>The start of something great...</h1>
+<body class="flex flex-col items-center justify-center h-screen">
+
+    <div class="ui-overlay flex flex-col gap-4">
+        <div class="stat-bar">
+            <div id="health-display" class="flex gap-1"></div>
+            <div class="mt-2 text-sm">
+                <div>Floor: <span id="floor-num">1</span></div>
+                <div>Damage: <span id="stat-dmg">3.5</span></div>
+                <div>Speed: <span id="stat-spd">4.0</span></div>
+            </div>
+        </div>
+        <div id="item-notif" class="bg-yellow-600 text-white px-3 py-1 rounded opacity-0 transition-opacity duration-500 font-bold">
+            ITEM PICKUP!
+        </div>
+    </div>
+
+    <div class="message-log" id="log">
+        Welcome to the Abyss. WASD to Move, Arrows to Shoot. Find the trapdoor to descend.
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="game-over" class="fixed inset-0 bg-black/80 flex flex-col items-center justify-center hidden">
+        <h1 class="text-6xl font-bold text-red-600 mb-4">DIED</h1>
+        <button onclick="location.reload()" class="px-8 py-3 bg-red-700 hover:bg-red-600 text-white rounded-lg text-xl transition-all">TRY AGAIN</button>
+    </div>
+
+    <script>
+        /** * ABYSSAL DESCENT - A Roguelike Engine
+         * Built for Canvas
+         */
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const log = document.getElementById('log');
+
+        // Game Constants
+        const TILE_SIZE = 48;
+        const ROOM_WIDTH = 13;
+        const ROOM_HEIGHT = 9;
+        canvas.width = ROOM_WIDTH * TILE_SIZE;
+        canvas.height = ROOM_HEIGHT * TILE_SIZE;
+
+        const COLORS = {
+            wall: '#1e293b',
+            floor: '#334155',
+            player: '#60a5fa',
+            enemy: '#f87171',
+            bullet: '#fbbf24',
+            item: '#a855f7',
+            door: '#4ade80',
+            trapdoor: '#000000'
+        };
+
+        // Game State
+        let gameState = {
+            floor: 1,
+            player: {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                radius: 16,
+                hp: 3,
+                maxHp: 3,
+                speed: 4,
+                damage: 3.5,
+                fireRate: 400, // ms
+                lastFire: 0,
+                color: COLORS.player
+            },
+            currentRoom: {
+                x: 0,
+                y: 0,
+                type: 'start',
+                enemies: [],
+                items: [],
+                bullets: [],
+                enemyBullets: [],
+                cleared: false,
+                doors: { top: false, bottom: false, left: false, right: false },
+                objects: []
+            },
+            map: {}, // Stores room objects by "x,y" key
+            keys: {},
+            active: true
+        };
+
+        // Utility: Random range
+        const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+        // Room Generation Logic (Dungeon Seed)
+        function generateFloor() {
+            gameState.map = {};
+            const roomCount = 5 + gameState.floor * 2;
+            let coords = [{x: 0, y: 0}];
+            gameState.map["0,0"] = createRoom(0, 0, 'start');
+
+            while (Object.keys(gameState.map).length < roomCount) {
+                const source = coords[Math.floor(Math.random() * coords.length)];
+                const dir = ['top', 'bottom', 'left', 'right'][rand(0, 3)];
+                let nextX = source.x;
+                let nextY = source.y;
+                
+                if (dir === 'top') nextY--;
+                if (dir === 'bottom') nextY++;
+                if (dir === 'left') nextX--;
+                if (dir === 'right') nextX++;
+
+                const key = `${nextX},${nextY}`;
+                if (!gameState.map[key]) {
+                    const type = (Object.keys(gameState.map).length === roomCount - 1) ? 'boss' : 'combat';
+                    gameState.map[key] = createRoom(nextX, nextY, type);
+                    coords.push({x: nextX, y: nextY});
+                    
+                    // Connect doors
+                    connectRooms(source.x, source.y, nextX, nextY, dir);
+                }
+            }
+            
+            gameState.currentRoom = gameState.map["0,0"];
+        }
+
+        function createRoom(x, y, type) {
+            const room = {
+                x, y, type,
+                enemies: [],
+                items: [],
+                bullets: [],
+                enemyBullets: [],
+                cleared: type === 'start',
+                doors: { top: false, bottom: false, left: false, right: false },
+                trapdoor: false
+            };
+
+            if (type === 'combat') {
+                const count = rand(2, 2 + Math.floor(gameState.floor * 0.5));
+                for(let i=0; i<count; i++) {
+                    room.enemies.push(createEnemy());
+                }
+            } else if (type === 'boss') {
+                room.enemies.push(createEnemy(true));
+            }
+
+            return room;
+        }
+
+        function connectRooms(x1, y1, x2, y2, dir) {
+            const r1 = gameState.map[`${x1},${y1}`];
+            const r2 = gameState.map[`${x2},${y2}`];
+            if (dir === 'top') { r1.doors.top = true; r2.doors.bottom = true; }
+            if (dir === 'bottom') { r1.doors.bottom = true; r2.doors.top = true; }
+            if (dir === 'left') { r1.doors.left = true; r2.doors.right = true; }
+            if (dir === 'right') { r1.doors.right = true; r2.doors.left = true; }
+        }
+
+        function createEnemy(isBoss = false) {
+            return {
+                x: rand(TILE_SIZE * 2, canvas.width - TILE_SIZE * 2),
+                y: rand(TILE_SIZE * 2, canvas.height - TILE_SIZE * 2),
+                hp: isBoss ? 20 + (gameState.floor * 10) : 5 + gameState.floor,
+                maxHp: isBoss ? 20 + (gameState.floor * 10) : 5 + gameState.floor,
+                speed: isBoss ? 1.5 : rand(1, 3),
+                radius: isBoss ? 30 : 16,
+                isBoss,
+                lastShot: 0,
+                fireRate: isBoss ? 800 : 2000
+            };
+        }
+
+        function createItem() {
+            const types = [
+                { name: "Iron Slug", dmg: 1.5, spd: 0, hp: 0, text: "Damage Up!" },
+                { name: "Coffee", dmg: 0, spd: 1, hp: 0, text: "Speed Up!" },
+                { name: "Heart Container", dmg: 0, spd: 0, hp: 1, text: "Health Up!" },
+                { name: "Brimstone Shard", dmg: 2.5, spd: -0.5, hp: 0, text: "Heavy Damage!" }
+            ];
+            const effect = types[rand(0, types.length - 1)];
+            return {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                ...effect
+            };
+        }
+
+        // Input Handling
+        window.addEventListener('keydown', e => gameState.keys[e.code] = true);
+        window.addEventListener('keyup', e => gameState.keys[e.code] = false);
+
+        function update() {
+            if (!gameState.active) return;
+
+            const p = gameState.player;
+            const r = gameState.currentRoom;
+
+            // Player Movement
+            let dx = 0, dy = 0;
+            if (gameState.keys['KeyW']) dy -= p.speed;
+            if (gameState.keys['KeyS']) dy += p.speed;
+            if (gameState.keys['KeyA']) dx -= p.speed;
+            if (gameState.keys['KeyD']) dx += p.speed;
+
+            p.x += dx;
+            p.y += dy;
+
+            // Boundaries & Doors
+            const wallPadding = TILE_SIZE;
+            if (p.x < wallPadding) {
+                if (r.doors.left && r.cleared && Math.abs(p.y - canvas.height/2) < TILE_SIZE) {
+                    changeRoom(-1, 0, 'right');
+                } else {
+                    p.x = wallPadding;
+                }
+            }
+            if (p.x > canvas.width - wallPadding) {
+                if (r.doors.right && r.cleared && Math.abs(p.y - canvas.height/2) < TILE_SIZE) {
+                    changeRoom(1, 0, 'left');
+                } else {
+                    p.x = canvas.width - wallPadding;
+                }
+            }
+            if (p.y < wallPadding) {
+                if (r.doors.top && r.cleared && Math.abs(p.x - canvas.width/2) < TILE_SIZE) {
+                    changeRoom(0, -1, 'bottom');
+                } else {
+                    p.y = wallPadding;
+                }
+            }
+            if (p.y > canvas.height - wallPadding) {
+                if (r.doors.bottom && r.cleared && Math.abs(p.x - canvas.width/2) < TILE_SIZE) {
+                    changeRoom(0, 1, 'top');
+                } else {
+                    p.y = canvas.height - wallPadding;
+                }
+            }
+
+            // Shooting
+            const now = Date.now();
+            if (now - p.lastFire > p.fireRate) {
+                let sdx = 0, sdy = 0;
+                if (gameState.keys['ArrowUp']) sdy = -1;
+                else if (gameState.keys['ArrowDown']) sdy = 1;
+                else if (gameState.keys['ArrowLeft']) sdx = -1;
+                else if (gameState.keys['ArrowRight']) sdx = 1;
+
+                if (sdx !== 0 || sdy !== 0) {
+                    r.bullets.push({ x: p.x, y: p.y, vx: sdx * 7, vy: sdy * 7, life: 60 });
+                    p.lastFire = now;
+                }
+            }
+
+            // Update Bullets
+            r.bullets.forEach((b, i) => {
+                b.x += b.vx;
+                b.y += b.vy;
+                b.life--;
+                if (b.life <= 0) r.bullets.splice(i, 1);
+            });
+
+            // Update Enemies
+            r.enemies.forEach((en, i) => {
+                const angle = Math.atan2(p.y - en.y, p.x - en.x);
+                en.x += Math.cos(angle) * en.speed;
+                en.y += Math.sin(angle) * en.speed;
+
+                // Enemy bullet logic
+                if (now - en.lastShot > en.fireRate) {
+                    r.enemyBullets.push({ 
+                        x: en.x, y: en.y, 
+                        vx: Math.cos(angle) * 4, 
+                        vy: Math.sin(angle) * 4, 
+                        life: 100 
+                    });
+                    en.lastShot = now;
+                }
+
+                // Bullet Collision
+                r.bullets.forEach((b, bi) => {
+                    const dist = Math.hypot(b.x - en.x, b.y - en.y);
+                    if (dist < en.radius) {
+                        en.hp -= p.damage;
+                        r.bullets.splice(bi, 1);
+                    }
+                });
+
+                // Player Collision
+                if (Math.hypot(p.x - en.x, p.y - en.y) < p.radius + en.radius) {
+                    damagePlayer();
+                }
+
+                if (en.hp <= 0) {
+                    r.enemies.splice(i, 1);
+                    if (r.enemies.length === 0) {
+                        r.cleared = true;
+                        addLog("Room Cleared!");
+                        if (r.type === 'boss') {
+                            r.items.push(createItem());
+                            r.trapdoor = true;
+                        }
+                    }
+                }
+            });
+
+            // Update Enemy Bullets
+            r.enemyBullets.forEach((eb, i) => {
+                eb.x += eb.vx;
+                eb.y += eb.vy;
+                eb.life--;
+                if (Math.hypot(eb.x - p.x, eb.y - p.y) < p.radius) {
+                    damagePlayer();
+                    r.enemyBullets.splice(i, 1);
+                }
+                if (eb.life <= 0) r.enemyBullets.splice(i, 1);
+            });
+
+            // Items
+            r.items.forEach((it, i) => {
+                if (Math.hypot(p.x - it.x, p.y - it.y) < p.radius + 15) {
+                    p.damage += it.dmg;
+                    p.speed += it.spd;
+                    p.maxHp += it.hp;
+                    p.hp += it.hp;
+                    r.items.splice(i, 1);
+                    showItemNotif(it.name + ": " + it.text);
+                    updateUI();
+                }
+            });
+
+            // Trapdoor
+            if (r.trapdoor) {
+                if (Math.hypot(p.x - canvas.width/2, p.y - canvas.height/2) < 20) {
+                    nextFloor();
+                }
+            }
+        }
+
+        function damagePlayer() {
+            const p = gameState.player;
+            if (p.invuln) return;
+            p.hp -= 0.5;
+            p.invuln = true;
+            updateUI();
+            if (p.hp <= 0) {
+                gameState.active = false;
+                document.getElementById('game-over').classList.remove('hidden');
+            }
+            setTimeout(() => p.invuln = false, 1000);
+        }
+
+        function changeRoom(dx, dy, enterSide) {
+            const nextKey = `${gameState.currentRoom.x + dx},${gameState.currentRoom.y + dy}`;
+            gameState.currentRoom = gameState.map[nextKey];
+            
+            // Reposition player
+            if (enterSide === 'left') gameState.player.x = TILE_SIZE + 20;
+            if (enterSide === 'right') gameState.player.x = canvas.width - TILE_SIZE - 20;
+            if (enterSide === 'bottom') gameState.player.y = canvas.height - TILE_SIZE - 20;
+            if (enterSide === 'top') gameState.player.y = TILE_SIZE + 20;
+            
+            gameState.currentRoom.bullets = [];
+            gameState.currentRoom.enemyBullets = [];
+        }
+
+        function nextFloor() {
+            gameState.floor++;
+            gameState.player.x = canvas.width / 2;
+            gameState.player.y = canvas.height / 2;
+            generateFloor();
+            updateUI();
+            addLog(`Descending to Floor ${gameState.floor}...`);
+        }
+
+        function draw() {
+            // Background
+            ctx.fillStyle = COLORS.floor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Walls
+            ctx.fillStyle = COLORS.wall;
+            ctx.fillRect(0, 0, canvas.width, TILE_SIZE); // Top
+            ctx.fillRect(0, canvas.height - TILE_SIZE, canvas.width, TILE_SIZE); // Bottom
+            ctx.fillRect(0, 0, TILE_SIZE, canvas.height); // Left
+            ctx.fillRect(canvas.width - TILE_SIZE, 0, TILE_SIZE, canvas.height); // Right
+
+            const r = gameState.currentRoom;
+
+            // Doors
+            ctx.fillStyle = r.cleared ? COLORS.door : '#475569';
+            if (r.doors.top) ctx.fillRect(canvas.width/2 - TILE_SIZE, 0, TILE_SIZE * 2, TILE_SIZE);
+            if (r.doors.bottom) ctx.fillRect(canvas.width/2 - TILE_SIZE, canvas.height - TILE_SIZE, TILE_SIZE * 2, TILE_SIZE);
+            if (r.doors.left) ctx.fillRect(0, canvas.height/2 - TILE_SIZE, TILE_SIZE, TILE_SIZE * 2);
+            if (r.doors.right) ctx.fillRect(canvas.width - TILE_SIZE, canvas.height/2 - TILE_SIZE, TILE_SIZE, TILE_SIZE * 2);
+
+            // Trapdoor
+            if (r.trapdoor) {
+                ctx.fillStyle = COLORS.trapdoor;
+                ctx.beginPath();
+                ctx.arc(canvas.width/2, canvas.height/2, 25, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Items
+            r.items.forEach(it => {
+                ctx.fillStyle = COLORS.item;
+                ctx.beginPath();
+                ctx.arc(it.x, it.y, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.stroke();
+            });
+
+            // Enemies
+            r.enemies.forEach(en => {
+                ctx.fillStyle = en.isBoss ? '#7f1d1d' : COLORS.enemy;
+                ctx.beginPath();
+                ctx.arc(en.x, en.y, en.radius, 0, Math.PI * 2);
+                ctx.fill();
+                // Health bar
+                ctx.fillStyle = 'black';
+                ctx.fillRect(en.x - 20, en.y - en.radius - 10, 40, 5);
+                ctx.fillStyle = 'red';
+                ctx.fillRect(en.x - 20, en.y - en.radius - 10, (en.hp/en.maxHp) * 40, 5);
+            });
+
+            // Enemy Bullets
+            r.enemyBullets.forEach(eb => {
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.arc(eb.x, eb.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Player
+            const p = gameState.player;
+            ctx.globalAlpha = p.invuln ? 0.5 : 1.0;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+
+            // Player Bullets
+            r.bullets.forEach(b => {
+                ctx.fillStyle = COLORS.bullet;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            requestAnimationFrame(() => {
+                update();
+                draw();
+            });
+        }
+
+        // UI Helpers
+        function updateUI() {
+            const p = gameState.player;
+            const healthEl = document.getElementById('health-display');
+            healthEl.innerHTML = '';
+            for (let i = 0; i < Math.floor(p.hp); i++) {
+                healthEl.innerHTML += '<span class="heart">❤</span>';
+            }
+            if (p.hp % 1 !== 0) {
+                healthEl.innerHTML += '<span class="heart" style="opacity:0.5">❤</span>';
+            }
+            
+            document.getElementById('floor-num').innerText = gameState.floor;
+            document.getElementById('stat-dmg').innerText = p.damage.toFixed(1);
+            document.getElementById('stat-spd').innerText = p.speed.toFixed(1);
+        }
+
+        function showItemNotif(text) {
+            const el = document.getElementById('item-notif');
+            el.innerText = text;
+            el.style.opacity = 1;
+            setTimeout(() => el.style.opacity = 0, 2000);
+            addLog("Picked up " + text);
+        }
+
+        function addLog(msg) {
+            const div = document.createElement('div');
+            div.innerText = `> ${msg}`;
+            log.prepend(div);
+            if (log.children.length > 5) log.lastChild.remove();
+        }
+
+        // Start Game
+        window.onload = () => {
+            generateFloor();
+            updateUI();
+            draw();
+        };
+
+    </script>
 </body>
 </html>
