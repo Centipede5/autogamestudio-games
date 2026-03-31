@@ -3,705 +3,125 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Shadow Duelist - Fighting Game</title>
-    <style>
-        :root {
-            --bg-color: #0a0a0a;
-            --ui-gold: #ffd700;
-            --hp-red: #ff3333;
-            --hp-green: #33ff33;
-            --blood-dark: #8b0000;
-        }
-
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: var(--bg-color);
-            color: white;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-        }
-
-        #game-container {
-            position: relative;
-            width: 100%;
-            max-width: 800px;
-            aspect-ratio: 16 / 9;
-            background: linear-gradient(to bottom, #1a1a2e 0%, #16213e 100%);
-            border: 4px solid #333;
-            box-shadow: 0 0 50px rgba(0,0,0,0.5);
-            overflow: hidden;
-        }
-
-        canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-
-        /* UI Overlays */
-        #ui-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .bars-container {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-        }
-
-        .health-bar-wrapper {
-            width: 40%;
-            height: 30px;
-            background: #222;
-            border: 2px solid #555;
-            position: relative;
-        }
-
-        .health-bar-fill {
-            height: 100%;
-            width: 100%;
-            background: var(--hp-green);
-            transition: width 0.2s ease-out;
-        }
-
-        #player-hb { transform-origin: left; }
-        #enemy-hb { transform-origin: right; float: right; }
-
-        .name-tag {
-            font-weight: bold;
-            text-transform: uppercase;
-            font-size: 14px;
-            margin-bottom: 5px;
-            text-shadow: 2px 2px 2px black;
-        }
-
-        .timer-container {
-            width: 60px;
-            height: 60px;
-            background: rgba(0,0,0,0.7);
-            border: 3px solid var(--ui-gold);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 24px;
-            font-weight: bold;
-            color: var(--ui-gold);
-        }
-
-        /* Screen States */
-        .overlay-screen {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.8);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            z-index: 10;
-            pointer-events: all;
-            text-align: center;
-        }
-
-        h1 {
-            font-size: 48px;
-            margin: 0;
-            color: var(--hp-red);
-            text-transform: uppercase;
-            letter-spacing: 5px;
-            text-shadow: 0 0 20px rgba(255,0,0,0.5);
-        }
-
-        .btn {
-            margin-top: 20px;
-            padding: 15px 40px;
-            font-size: 20px;
-            background: var(--hp-red);
-            color: white;
-            border: none;
-            cursor: pointer;
-            text-transform: uppercase;
-            font-weight: bold;
-            transition: transform 0.1s, background 0.2s;
-        }
-
-        .btn:hover { background: #ff5555; }
-        .btn:active { transform: scale(0.95); }
-
-        /* Controls */
-        #controls {
-            display: none; /* Shown only on touch */
-            position: fixed;
-            bottom: 20px;
-            width: 100%;
-            max-width: 800px;
-            justify-content: space-between;
-            padding: 0 20px;
-            pointer-events: none;
-        }
-
-        .control-group {
-            display: flex;
-            gap: 10px;
-            pointer-events: all;
-        }
-
-        .ctrl-btn {
-            width: 60px;
-            height: 60px;
-            background: rgba(255,255,255,0.2);
-            border: 2px solid white;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            font-size: 20px;
-        }
-
-        @media (max-pointer: coarse) {
-            #controls { display: flex; }
-        }
-
-        .hidden { display: none !important; }
-
-        #message-box {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 72px;
-            font-weight: 900;
-            color: var(--ui-gold);
-            text-shadow: 4px 4px 0 black;
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
-
-        .active-msg { opacity: 1 !important; }
-    </style>
+    <title>Shadow Duelist: Eclipse Circuit</title>
+    <link rel="stylesheet" href="assets/index.css">
 </head>
 <body>
-
-    <div id="game-container">
-        <canvas id="gameCanvas"></canvas>
-
-        <!-- UI -->
-        <div id="ui-layer">
-            <div class="bars-container">
-                <div style="width: 100%">
-                    <div class="name-tag">Player</div>
-                    <div class="health-bar-wrapper">
-                        <div id="player-hb" class="health-bar-fill"></div>
-                    </div>
-                </div>
-                <div class="timer-container" id="timer">99</div>
-                <div style="width: 100%; text-align: right;">
-                    <div class="name-tag" id="enemy-name">Shadow I</div>
-                    <div class="health-bar-wrapper">
-                        <div id="enemy-hb" class="health-bar-fill" style="float: right;"></div>
-                    </div>
-                </div>
-            </div>
+    <div id="app-shell">
+        <div class="masthead" aria-hidden="true">
+            <div class="masthead-title">Shadow Duelist</div>
+            <div class="masthead-note">Five rivals, visible focus management, and stage modifiers that push each round into a different rhythm.</div>
         </div>
 
-        <div id="message-box">FIGHT!</div>
+        <main id="game-shell">
+            <div id="game-frame">
+                <canvas id="game-canvas" aria-label="Shadow Duelist arena"></canvas>
 
-        <!-- Menu Screen -->
-        <div id="start-screen" class="overlay-screen">
-            <h1>Shadow Duelist</h1>
-            <p style="color: #aaa; margin: 10px;">Defeat the 3 Shadow Masters to claim your throne.</p>
-            <button class="btn" onclick="game.start()">Begin Quest</button>
-            <div style="margin-top: 30px; font-size: 14px; color: #777;">
-                WASD / Arrows to Move & Jump<br>
-                SPACE to Attack | SHIFT to Block
+                <div id="hud">
+                    <section class="fighter-panel player">
+                        <div class="label-row">
+                            <span class="panel-kicker">Challenger</span>
+                            <span class="fighter-name" id="player-name">You</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill health" id="player-health-fill"></div>
+                        </div>
+                        <div class="meter-row">
+                            <span class="meter-label">Focus</span>
+                            <span class="meter-value" id="player-focus-value">0%</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill focus" id="player-focus-fill"></div>
+                        </div>
+                    </section>
+
+                    <section class="center-panel">
+                        <div id="stage-progress">Round 1 / 5</div>
+                        <div id="timer">90</div>
+                        <div id="modifier-chip">Open Court</div>
+                    </section>
+
+                    <section class="fighter-panel enemy">
+                        <div class="label-row">
+                            <span class="panel-kicker">Shadow Rival</span>
+                            <span class="fighter-name" id="enemy-name">Ash Initiate</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill health" id="enemy-health-fill"></div>
+                        </div>
+                        <div class="meter-row">
+                            <span class="meter-label">Focus</span>
+                            <span class="meter-value" id="enemy-focus-value">0%</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill focus" id="enemy-focus-fill"></div>
+                        </div>
+                    </section>
+                </div>
+
+                <div id="message-box" aria-live="polite"></div>
+
+                <div id="stage-banner">
+                    <div id="stage-copy">
+                        <div id="stage-name">Moon Gate</div>
+                        <div id="stage-modifier">Open Court</div>
+                        <div id="stage-description">A measured opener. Land quick cuts to learn the cadence before the circuit escalates.</div>
+                    </div>
+                </div>
+
+                <section id="start-screen" class="overlay-screen">
+                    <div class="overlay-card">
+                        <p class="eyebrow">Eclipse Circuit</p>
+                        <h1>Shadow Duelist</h1>
+                        <p class="overlay-copy">Climb the Eclipse Circuit through five shadow rivals. Build focus with clean defense and quick cuts, then cash it into heavy bursts before each arena modifier turns the pace against you.</p>
+                        <div class="control-grid">
+                            <div class="control-card">
+                                <span class="control-title">Move</span>
+                                <div class="control-body"><code>A</code> / <code>D</code> or arrow keys to reposition. <code>W</code> or up jumps over swings and gusts.</div>
+                            </div>
+                            <div class="control-card">
+                                <span class="control-title">Defend</span>
+                                <div class="control-body">Hold <code>Shift</code> or <code>S</code> to guard. Blocking softens damage and builds focus for a counter.</div>
+                            </div>
+                            <div class="control-card">
+                                <span class="control-title">Quick Cut</span>
+                                <div class="control-body">Press <code>Space</code> or <code>J</code> for a fast, low-commitment strike that keeps pressure on.</div>
+                            </div>
+                            <div class="control-card">
+                                <span class="control-title">Shadow Burst</span>
+                                <div class="control-body">Press <code>K</code> or <code>Enter</code> to spend 35 focus on a long-range heavy attack with real knockback.</div>
+                            </div>
+                        </div>
+                        <button class="btn" id="start-button">Enter The Circuit</button>
+                    </div>
+                </section>
+
+                <section id="end-screen" class="overlay-screen hidden">
+                    <div class="overlay-card">
+                        <p class="eyebrow" id="end-kicker">Victory</p>
+                        <h2 id="end-title">Advance</h2>
+                        <p class="overlay-copy" id="end-subtitle">Next rival ready.</p>
+                        <button class="btn" id="continue-button">Next Rival</button>
+                    </div>
+                </section>
             </div>
-        </div>
+        </main>
+    </div>
 
-        <!-- Win/Loss Screen -->
-        <div id="end-screen" class="overlay-screen hidden">
-            <h1 id="end-title">You Win!</h1>
-            <p id="end-subtitle">Next Opponent Awaits...</p>
-            <button class="btn" id="end-btn" onclick="game.nextLevel()">Next Fight</button>
+    <div id="mobile-controls" aria-label="Touch controls">
+        <div class="control-cluster">
+            <button class="mobile-btn" id="btn-left" aria-label="Move left">Left<span>hold</span></button>
+            <button class="mobile-btn" id="btn-right" aria-label="Move right">Right<span>hold</span></button>
+            <button class="mobile-btn secondary" id="btn-jump" aria-label="Jump">Jump<span>tap</span></button>
+        </div>
+        <div class="control-cluster">
+            <button class="mobile-btn block" id="btn-block" aria-label="Block">Guard<span>hold</span></button>
+            <button class="mobile-btn primary" id="btn-light" aria-label="Quick cut">Cut<span>tap</span></button>
+            <button class="mobile-btn secondary" id="btn-heavy" aria-label="Shadow burst">Burst<span>35%</span></button>
         </div>
     </div>
 
-    <!-- Mobile Controls -->
-    <div id="controls">
-        <div class="control-group">
-            <div class="ctrl-btn" id="btn-left">←</div>
-            <div class="ctrl-btn" id="btn-right">→</div>
-            <div class="ctrl-btn" id="btn-up">↑</div>
-        </div>
-        <div class="control-group">
-            <div class="ctrl-btn" id="btn-block" style="background: rgba(0,0,255,0.3)">B</div>
-            <div class="ctrl-btn" id="btn-attack" style="background: rgba(255,0,0,0.3)">A</div>
-        </div>
-    </div>
-
-<script>
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const playerHB = document.getElementById('player-hb');
-    const enemyHB = document.getElementById('enemy-hb');
-    const timerDisplay = document.getElementById('timer');
-    const messageBox = document.getElementById('message-box');
-    const enemyNameTag = document.getElementById('enemy-name');
-
-    // Configuration
-    const GRAVITY = 0.7;
-    const CANVAS_WIDTH = 1024;
-    const CANVAS_HEIGHT = 576;
-    canvas.width = CANVAS_WIDTH;
-    canvas.height = CANVAS_HEIGHT;
-
-    // Sprite Helpers
-    function drawStickman(ctx, x, y, isPlayer, state, facing, customColor) {
-        ctx.save();
-        ctx.translate(x, y);
-        if (facing === 'left') ctx.scale(-1, 1);
-
-        const color = isPlayer ? '#00ccff' : (customColor || '#ff3333');
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-
-        // Body
-        ctx.beginPath();
-        // Head
-        ctx.arc(0, -70, 15, 0, Math.PI * 2);
-        // Torso
-        ctx.moveTo(0, -55);
-        ctx.lineTo(0, 0);
-
-        // Animation logic
-        const time = Date.now() / 150;
-        let legMove = Math.sin(time) * 20;
-        let armMove = Math.cos(time) * 20;
-
-        if (state === 'idle') {
-            legMove = 10;
-            armMove = 10;
-        } else if (state === 'attack') {
-            armMove = -40;
-        } else if (state === 'block') {
-            armMove = 20;
-        }
-
-        // Legs
-        ctx.moveTo(0, 0);
-        ctx.lineTo(-legMove, 40);
-        ctx.moveTo(0, 0);
-        ctx.lineTo(legMove, 40);
-
-        // Arms
-        if (state === 'attack') {
-            ctx.moveTo(0, -40);
-            ctx.lineTo(40, -40); // Punch
-            ctx.moveTo(0, -40);
-            ctx.lineTo(15, -10);
-        } else if (state === 'block') {
-            ctx.moveTo(0, -40);
-            ctx.lineTo(15, -60);
-            ctx.lineTo(15, -20);
-        } else {
-            ctx.moveTo(0, -40);
-            ctx.lineTo(-armMove, -10);
-            ctx.moveTo(0, -40);
-            ctx.lineTo(armMove, -10);
-        }
-
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    class Sprite {
-        constructor({ position, velocity, color, offset, isPlayer = false }) {
-            this.position = position;
-            this.velocity = velocity;
-            this.width = 50;
-            this.height = 120;
-            this.color = color;
-            this.isPlayer = isPlayer;
-            this.lastKey;
-            this.attackBox = {
-                position: { x: this.position.x, y: this.position.y },
-                offset,
-                width: 100,
-                height: 50
-            };
-            this.isAttacking = false;
-            this.isBlocking = false;
-            this.health = 100;
-            this.facing = isPlayer ? 'right' : 'left';
-            this.state = 'idle';
-            this.hitTimer = 0;
-        }
-
-        draw() {
-            // Determine state for drawing
-            if (this.isAttacking) this.state = 'attack';
-            else if (this.isBlocking) this.state = 'block';
-            else if (this.velocity.x !== 0) this.state = 'walk';
-            else this.state = 'idle';
-
-            drawStickman(ctx, this.position.x + this.width/2, this.position.y + 40, this.isPlayer, this.state, this.facing, this.color);
-            
-            // Hit effects
-            if (this.hitTimer > 0) {
-                ctx.fillStyle = 'rgba(255,255,255,0.5)';
-                ctx.fillRect(this.position.x, this.position.y, this.width, this.height);
-                this.hitTimer--;
-            }
-        }
-
-        update() {
-            this.draw();
-            
-            // Facing logic (handled by Game instance)
-            this.attackBox.position.x = this.position.x + this.attackBox.offset.x;
-            this.attackBox.position.y = this.position.y;
-
-            // Flip attack box based on facing
-            if (this.facing === 'left') {
-                this.attackBox.offset.x = -50;
-            } else {
-                this.attackBox.offset.x = 0;
-            }
-
-            this.position.x += this.velocity.x;
-            this.position.y += this.velocity.y;
-
-            // Gravity
-            if (this.position.y + this.height + this.velocity.y >= CANVAS_HEIGHT - 60) {
-                this.velocity.y = 0;
-                this.position.y = CANVAS_HEIGHT - 60 - this.height;
-            } else {
-                this.velocity.y += GRAVITY;
-            }
-
-            // Boundary
-            if (this.position.x < 0) this.position.x = 0;
-            if (this.position.x + this.width > CANVAS_WIDTH) this.position.x = CANVAS_WIDTH - this.width;
-        }
-
-        attack() {
-            if (this.isBlocking) return;
-            this.isAttacking = true;
-            setTimeout(() => {
-                this.isAttacking = false;
-            }, 150);
-        }
-
-        takeDamage(amount) {
-            if (this.isBlocking) {
-                this.health -= amount * 0.1;
-            } else {
-                this.health -= amount;
-                this.hitTimer = 5;
-            }
-            if (this.health < 0) this.health = 0;
-        }
-    }
-
-    class Game {
-        constructor() {
-            this.level = 0;
-            this.opponents = [
-                { name: "Shadow Initiate", color: "#666", difficulty: 1 },
-                { name: "Crimson Guard", color: "#a00", difficulty: 2 },
-                { name: "Void Master", color: "#80f", difficulty: 3 }
-            ];
-            
-            this.keys = {
-                a: { pressed: false },
-                d: { pressed: false },
-                w: { pressed: false },
-                s: { pressed: false },
-                ArrowLeft: { pressed: false },
-                ArrowRight: { pressed: false },
-                ArrowUp: { pressed: false },
-                space: { pressed: false }
-            };
-            
-            this.timer = 99;
-            this.timerId = null;
-            this.active = false;
-            this.gameOver = false;
-            
-            // Initial sprites setup
-            this.reset();
-        }
-
-        reset() {
-            this.player = new Sprite({
-                position: { x: 150, y: 0 },
-                velocity: { x: 0, y: 0 },
-                offset: { x: 0, y: 0 },
-                isPlayer: true
-            });
-
-            this.enemy = new Sprite({
-                position: { x: 800, y: 100 },
-                velocity: { x: 0, y: 0 },
-                color: this.opponents[this.level]?.color || '#ff3333',
-                offset: { x: -50, y: 0 }
-            });
-            
-            enemyNameTag.innerText = this.opponents[this.level]?.name || "Enemy";
-            this.timer = 99;
-            this.gameOver = false;
-            
-            this.updateUI();
-        }
-
-        updateUI() {
-            if (!this.player || !this.enemy) return;
-            playerHB.style.width = this.player.health + '%';
-            enemyHB.style.width = this.enemy.health + '%';
-            
-            // Color transition
-            playerHB.style.background = this.player.health < 30 ? '#f33' : '#3f3';
-            enemyHB.style.background = this.enemy.health < 30 ? '#f33' : '#3f3';
-        }
-
-        start() {
-            this.active = true;
-            document.getElementById('start-screen').classList.add('hidden');
-            this.reset();
-            this.decreaseTimer();
-            this.animate();
-            showMessage("FIGHT!");
-        }
-
-        decreaseTimer() {
-            if (this.timer > 0 && !this.gameOver) {
-                this.timerId = setTimeout(() => {
-                    this.timer--;
-                    timerDisplay.innerText = this.timer;
-                    this.decreaseTimer();
-                }, 1000);
-            }
-            if (this.timer === 0) {
-                this.determineWinner();
-            }
-        }
-
-        determineWinner() {
-            if (this.gameOver) return;
-            this.gameOver = true;
-            clearTimeout(this.timerId);
-            
-            const endScreen = document.getElementById('end-screen');
-            const endTitle = document.getElementById('end-title');
-            const endSubtitle = document.getElementById('end-subtitle');
-            const endBtn = document.getElementById('end-btn');
-
-            endScreen.classList.remove('hidden');
-
-            if (this.player.health === this.enemy.health) {
-                endTitle.innerText = "TIE!";
-                endSubtitle.innerText = "Try again.";
-                endBtn.innerText = "Retry";
-                this.level--; // Keep level same
-            } else if (this.player.health > this.enemy.health) {
-                endTitle.innerText = "VICTORY!";
-                if (this.level < this.opponents.length - 1) {
-                    endSubtitle.innerText = "Prepare for the next challenge.";
-                    endBtn.innerText = "Next Opponent";
-                } else {
-                    endSubtitle.innerText = "You are the True Shadow Master.";
-                    endBtn.innerText = "Play Again";
-                    this.level = -1; // Reset for loop
-                }
-            } else {
-                endTitle.innerText = "DEFEAT";
-                endSubtitle.innerText = "The shadows have consumed you.";
-                endBtn.innerText = "Retry";
-                this.level--; // Keep level same
-            }
-        }
-
-        nextLevel() {
-            document.getElementById('end-screen').classList.add('hidden');
-            this.level++;
-            this.reset();
-            this.decreaseTimer();
-            showMessage("ROUND " + (this.level + 1));
-        }
-
-        updateAI() {
-            if (this.gameOver) return;
-            
-            const dist = this.player.position.x - this.enemy.position.x;
-            const diff = this.opponents[this.level]?.difficulty || 1;
-            
-            // Simple State Machine
-            this.enemy.velocity.x = 0;
-            this.enemy.isBlocking = false;
-
-            // Facing logic
-            this.enemy.facing = (this.player.position.x > this.enemy.position.x) ? 'right' : 'left';
-            this.player.facing = (this.enemy.position.x > this.player.position.x) ? 'right' : 'left';
-
-            // Distance based logic
-            if (Math.abs(dist) > 120) {
-                // Move towards player
-                if (dist > 0) this.enemy.velocity.x = 2 + diff;
-                else this.enemy.velocity.x = -(2 + diff);
-            } else {
-                // Close range
-                const action = Math.random();
-                if (action < 0.02 * diff) {
-                    this.enemy.attack();
-                } else if (action < 0.05 * diff && this.player.isAttacking) {
-                    this.enemy.isBlocking = true;
-                }
-            }
-
-            // Random jumping
-            if (Math.random() < 0.01 && this.enemy.velocity.y === 0) {
-                this.enemy.velocity.y = -15;
-            }
-        }
-
-        animate() {
-            if (!this.active) return;
-            window.requestAnimationFrame(() => this.animate());
-            
-            // Background
-            ctx.fillStyle = '#111';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
-            // Ground
-            ctx.fillStyle = '#222';
-            ctx.fillRect(0, CANVAS_HEIGHT - 60, canvas.width, 60);
-            ctx.strokeStyle = '#444';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(0, CANVAS_HEIGHT - 60, canvas.width, 2);
-
-            this.player.update();
-            this.enemy.update();
-            this.updateAI();
-
-            // Player Movement
-            this.player.velocity.x = 0;
-            if (this.keys.a.pressed || this.keys.ArrowLeft.pressed) {
-                this.player.velocity.x = -5;
-            } else if (this.keys.d.pressed || this.keys.ArrowRight.pressed) {
-                this.player.velocity.x = 5;
-            }
-
-            // Detect collision for player attack
-            if (
-                rectangularCollision({ rectangle1: this.player, rectangle2: this.enemy }) &&
-                this.player.isAttacking
-            ) {
-                this.player.isAttacking = false;
-                this.enemy.takeDamage(10);
-                this.updateUI();
-            }
-
-            // Detect collision for enemy attack
-            if (
-                rectangularCollision({ rectangle1: this.enemy, rectangle2: this.player }) &&
-                this.enemy.isAttacking
-            ) {
-                this.enemy.isAttacking = false;
-                this.player.takeDamage(10);
-                this.updateUI();
-            }
-
-            // End game on health empty
-            if (this.enemy.health <= 0 || this.player.health <= 0) {
-                this.determineWinner();
-            }
-        }
-    }
-
-    function rectangularCollision({ rectangle1, rectangle2 }) {
-        return (
-            rectangle1.attackBox.position.x + rectangle1.attackBox.width >= rectangle2.position.x &&
-            rectangle1.attackBox.position.x <= rectangle2.position.x + rectangle2.width &&
-            rectangle1.attackBox.position.y + rectangle1.attackBox.height >= rectangle2.position.y &&
-            rectangle1.attackBox.position.y <= rectangle2.position.y + rectangle2.height
-        );
-    }
-
-    function showMessage(txt) {
-        messageBox.innerText = txt;
-        messageBox.classList.add('active-msg');
-        setTimeout(() => messageBox.classList.remove('active-msg'), 1500);
-    }
-
-    // Initialize Global Game Instance
-    const game = new Game();
-
-    // Input Handling
-    window.addEventListener('keydown', (event) => {
-        if (!game || game.gameOver) return;
-        switch (event.key) {
-            case 'd': case 'ArrowRight': game.keys.d.pressed = true; break;
-            case 'a': case 'ArrowLeft': game.keys.a.pressed = true; break;
-            case 'w': case 'ArrowUp': 
-                if (game.player.velocity.y === 0) game.player.velocity.y = -20;
-                break;
-            case ' ': game.player.attack(); break;
-            case 'Shift': game.player.isBlocking = true; break;
-        }
-    });
-
-    window.addEventListener('keyup', (event) => {
-        if (!game) return;
-        switch (event.key) {
-            case 'd': case 'ArrowRight': game.keys.d.pressed = false; break;
-            case 'a': case 'ArrowLeft': game.keys.a.pressed = false; break;
-            case 'Shift': game.player.isBlocking = false; break;
-        }
-    });
-
-    // Touch Controls
-    const btnLeft = document.getElementById('btn-left');
-    const btnRight = document.getElementById('btn-right');
-    const btnUp = document.getElementById('btn-up');
-    const btnAttack = document.getElementById('btn-attack');
-    const btnBlock = document.getElementById('btn-block');
-
-    btnLeft.ontouchstart = () => { if(game) game.keys.a.pressed = true; };
-    btnLeft.ontouchend = () => { if(game) game.keys.a.pressed = false; };
-    btnRight.ontouchstart = () => { if(game) game.keys.d.pressed = true; };
-    btnRight.ontouchend = () => { if(game) game.keys.d.pressed = false; };
-    btnUp.ontouchstart = () => { if(game && game.player.velocity.y === 0) game.player.velocity.y = -20; };
-    btnAttack.ontouchstart = () => { if(game) game.player.attack(); };
-    btnBlock.ontouchstart = () => { if(game) game.player.isBlocking = true; };
-    btnBlock.ontouchend = () => { if(game) game.player.isBlocking = false; };
-
-    // Prevent scrolling on touch
-    document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-</script>
+    <p class="screen-reader">Playable from the root index file with relative CSS and JavaScript paths.</p>
+    <script src="scripts/main.js"></script>
 </body>
 </html>
