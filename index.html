@@ -3,574 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Jungle Cat Adventure - Enhanced</title>
-    <style>
-        :root {
-            --jungle-dark: #0a1a0a;
-            --jungle-mid: #1b3a1b;
-            --jungle-light: #4caf50;
-            --cat-orange: #ff9800;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: var(--jungle-dark);
-            color: white;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            touch-action: none;
-        }
-
-        #game-container {
-            position: relative;
-            width: 100%;
-            max-width: 800px;
-            height: 450px;
-            background: linear-gradient(to bottom, #1e3c72 0%, #2a5298 100%);
-            box-shadow: 0 10px 50px rgba(0,0,0,0.8);
-            border-radius: 12px;
-            overflow: hidden;
-            border: 4px solid #2e7d32;
-        }
-
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-
-        #ui-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            padding: 20px;
-            box-sizing: border-box;
-            pointer-events: none;
-            display: flex;
-            justify-content: space-between;
-            font-size: 24px;
-            font-weight: bold;
-            text-shadow: 2px 2px 4px #000;
-            z-index: 5;
-        }
-
-        .screen {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: rgba(0, 20, 5, 0.95);
-            z-index: 20;
-            text-align: center;
-        }
-
-        h1 { margin: 0 0 10px 0; color: #fff; text-transform: uppercase; letter-spacing: 4px; font-size: 48px; }
-        p { margin-bottom: 30px; font-size: 18px; color: #81c784; }
-
-        button {
-            padding: 15px 45px;
-            font-size: 22px;
-            font-weight: bold;
-            cursor: pointer;
-            background: #ff9800;
-            border: none;
-            color: white;
-            border-radius: 50px;
-            transition: all 0.2s;
-            box-shadow: 0 6px 0 #e65100;
-            text-transform: uppercase;
-        }
-
-        button:hover { transform: scale(1.05); background: #ffa726; }
-        button:active { transform: translateY(4px); box-shadow: 0 2px 0 #e65100; }
-
-        #touch-controls {
-            display: none;
-            width: 100%;
-            max-width: 800px;
-            justify-content: space-between;
-            padding: 25px;
-            box-sizing: border-box;
-            user-select: none;
-        }
-
-        @media (max-pointer: coarse) {
-            #touch-controls { display: flex; }
-        }
-
-        .touch-btn {
-            width: 70px;
-            height: 70px;
-            background: rgba(255,255,255,0.2);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 30px;
-            border: 3px solid rgba(255,255,255,0.3);
-            backdrop-filter: blur(5px);
-        }
-
-        .hidden { display: none !important; }
-        .win-text { color: #ffd700 !important; }
-    </style>
+    <title>Jungle Cat Adventure</title>
+    <link rel="stylesheet" href="assets/index.css">
 </head>
 <body>
+    <main class="page-shell">
+        <header class="title-bar">
+            <p class="eyebrow">AutoGameStudio Build</p>
+            <h1>Jungle Cat Adventure</h1>
+            <p class="subtitle">A tighter jungle run with checkpoints, spring lilies, and a real final stretch.</p>
+        </header>
 
-    <div id="game-container">
-        <canvas id="gameCanvas"></canvas>
-        
-        <div id="ui-layer">
-            <div>🍎 <span id="score-val">0</span></div>
-            <div id="lives-container">🐾 🐾 🐾</div>
-        </div>
+        <section id="game-container" aria-label="Jungle Cat Adventure game">
+            <canvas id="gameCanvas" width="960" height="540"></canvas>
 
-        <div id="start-screen" class="screen">
-            <h1>Jungle Cat</h1>
-            <p>Double Jump with W or Space!</p>
-            <button id="start-btn">Start Game</button>
-        </div>
+            <div id="ui-layer">
+                <div class="hud-card">
+                    <span class="hud-label">Berries</span>
+                    <span id="score-val">0</span>
+                </div>
+                <div class="hud-card">
+                    <span class="hud-label">Lives</span>
+                    <span id="lives-val">3</span>
+                </div>
+                <div class="hud-card hud-stage">
+                    <span class="hud-label">Stage</span>
+                    <span id="stage-val">Fern Trail</span>
+                </div>
+            </div>
 
-        <div id="end-screen" class="screen hidden">
-            <h1 id="end-title">Game Over</h1>
-            <p id="end-msg"></p>
-            <p>Score: <span id="final-score">0</span></p>
-            <button id="restart-btn">Play Again</button>
-        </div>
-    </div>
+            <div id="status-chip">Reach the sun shrine.</div>
 
-    <div id="touch-controls">
-        <div style="display: flex; gap: 20px;">
-            <div id="left-btn" class="touch-btn">⬅️</div>
-            <div id="right-btn" class="touch-btn">➡️</div>
-        </div>
-        <div id="jump-btn" class="touch-btn" style="width: 100px; border-radius: 20px;">JUMP</div>
-    </div>
+            <section id="start-screen" class="screen">
+                <div class="screen-panel">
+                    <p class="eyebrow">Platformer v2</p>
+                    <h2>Jungle Cat Adventure</h2>
+                    <p>Run the jungle in four acts, use double-jumps and spring lilies, and lock in checkpoints before the harder finale.</p>
+                    <p class="controls-copy">Move with <strong>A/D</strong> or <strong>Arrow Keys</strong>. Jump with <strong>W</strong>, <strong>Up</strong>, or <strong>Space</strong>.</p>
+                    <button id="start-btn" type="button">Start Run</button>
+                </div>
+            </section>
 
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const startBtn = document.getElementById('start-btn');
-        const restartBtn = document.getElementById('restart-btn');
-        const startScreen = document.getElementById('start-screen');
-        const endScreen = document.getElementById('end-screen');
-        const scoreVal = document.getElementById('score-val');
-        const livesContainer = document.getElementById('lives-container');
-        const finalScore = document.getElementById('final-score');
-        const endTitle = document.getElementById('end-title');
-        const endMsg = document.getElementById('end-msg');
+            <section id="end-screen" class="screen hidden">
+                <div class="screen-panel">
+                    <p class="eyebrow">Run Complete</p>
+                    <h2 id="end-title">Game Over</h2>
+                    <p id="end-msg">The jungle pushed back.</p>
+                    <p class="summary-line">Final berries: <span id="final-score">0</span></p>
+                    <button id="restart-btn" type="button">Play Again</button>
+                </div>
+            </section>
+        </section>
 
-        const GRAVITY = 0.6;
-        const JUMP_FORCE = -13;
-        const MOVE_SPEED = 7;
-        const LEVEL_WIDTH = 6000;
-        const GROUND_Y = 400;
+        <section id="touch-controls" aria-label="Touch controls">
+            <div class="control-cluster">
+                <button id="left-btn" class="touch-btn" type="button" aria-label="Move left">Left</button>
+                <button id="right-btn" class="touch-btn" type="button" aria-label="Move right">Right</button>
+            </div>
+            <button id="jump-btn" class="touch-btn touch-btn-jump" type="button" aria-label="Jump">Jump</button>
+        </section>
+    </main>
 
-        let gameState = 'START';
-        let score = 0;
-        let lives = 3;
-        let scrollOffset = 0;
-        let invulnerable = 0;
-
-        const keys = { right: false, left: false, up: false };
-
-        window.addEventListener('keydown', e => {
-            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
-            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
-            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') {
-                keys.up = true;
-                if (gameState === 'PLAYING') player.jump();
-            }
-        });
-
-        window.addEventListener('keyup', e => {
-            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
-            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
-            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') keys.up = false;
-        });
-
-        const setupTouch = (id, key) => {
-            const btn = document.getElementById(id);
-            btn.addEventListener('touchstart', (e) => { 
-                e.preventDefault(); 
-                keys[key] = true; 
-                if(key === 'up' && gameState === 'PLAYING') player.jump(); 
-            });
-            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
-        };
-        setupTouch('left-btn', 'left');
-        setupTouch('right-btn', 'right');
-        setupTouch('jump-btn', 'up');
-
-        class Player {
-            constructor() {
-                this.reset();
-            }
-            reset() {
-                this.x = 100;
-                this.y = GROUND_Y - 50;
-                this.width = 44;
-                this.height = 44;
-                this.vx = 0;
-                this.vy = 0;
-                this.grounded = false;
-                this.facingRight = true;
-                this.jumpsRemaining = 2;
-                this.rotation = 0;
-            }
-            jump() { 
-                if (this.grounded) {
-                    this.vy = JUMP_FORCE;
-                    this.grounded = false;
-                    this.jumpsRemaining = 1;
-                } else if (this.jumpsRemaining > 0) {
-                    this.vy = JUMP_FORCE * 0.9;
-                    this.jumpsRemaining = 0;
-                    this.rotation = 0.1;
-                }
-            }
-            update() {
-                // Tuned for "Mario-like" feel
-                const accel = this.grounded ? 0.9 : 0.45;  // Faster buildup on ground
-                const friction = this.grounded ? 0.82 : 0.95; // Snappy stops on ground, glide in air
-                const turnBoost = 1.6; // Instant direction change kick
-
-                if (keys.right) {
-                    if (this.vx < 0) this.vx += turnBoost; // Snappy direction change
-                    this.vx += accel;
-                    this.facingRight = true;
-                } else if (keys.left) {
-                    if (this.vx > 0) this.vx -= turnBoost; // Snappy direction change
-                    this.vx -= accel;
-                    this.facingRight = false;
-                } else {
-                    this.vx *= friction; // Responsive deceleration
-                }
-                
-                // Speed clamping
-                if (this.vx > MOVE_SPEED) this.vx = MOVE_SPEED;
-                if (this.vx < -MOVE_SPEED) this.vx = -MOVE_SPEED;
-                if (Math.abs(this.vx) < 0.2) this.vx = 0;
-
-                this.vy += GRAVITY;
-                this.x += this.vx;
-                this.y += this.vy;
-
-                if (this.y + this.height > GROUND_Y) { 
-                    this.y = GROUND_Y - this.height; 
-                    this.vy = 0; 
-                    if (!this.grounded) {
-                        this.grounded = true; 
-                        this.jumpsRemaining = 2;
-                        this.rotation = 0;
-                    }
-                } else { this.grounded = false; }
-
-                if (this.x < 0) this.x = 0;
-                if (this.x > LEVEL_WIDTH - this.width) this.x = LEVEL_WIDTH - this.width;
-
-                if (this.rotation > 0) {
-                    this.rotation += 0.3;
-                    if (this.rotation > Math.PI * 2) this.rotation = 0;
-                }
-            }
-            draw() {
-                if (invulnerable > 0 && Math.floor(Date.now() / 100) % 2 === 0) return;
-                ctx.save();
-                ctx.translate(this.x + this.width/2 - scrollOffset, this.y + this.height/2);
-                if (this.rotation > 0) ctx.rotate(this.facingRight ? this.rotation : -this.rotation);
-                if (!this.facingRight) ctx.scale(-1, 1);
-                
-                ctx.fillStyle = '#ff9800';
-                ctx.beginPath(); ctx.ellipse(0, 5, 16, 11, 0, 0, Math.PI * 2); ctx.fill(); 
-                ctx.beginPath(); ctx.arc(12, -6, 11, 0, Math.PI * 2); ctx.fill(); 
-                ctx.beginPath(); ctx.moveTo(6, -15); ctx.lineTo(12, -26); ctx.lineTo(18, -15); ctx.fill(); 
-                ctx.beginPath(); ctx.moveTo(2, -15); ctx.lineTo(-4, -26); ctx.lineTo(-10, -15); ctx.fill(); 
-                ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(15, -8, 3.5, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(16.5, -8, 1.8, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = '#ff9800'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(-15, 5); ctx.quadraticCurveTo(-30, -5, -20, -20); ctx.stroke();
-                ctx.restore();
-            }
-        }
-
-        class Enemy {
-            constructor(x, y, range) {
-                this.startX = x;
-                this.x = x;
-                this.y = y;
-                this.range = range;
-                this.width = 40;
-                this.height = 40;
-                this.speed = 2.5;
-                this.dir = 1;
-                this.slither = 0;
-            }
-            update() {
-                this.x += this.speed * this.dir;
-                if (this.x > this.startX + this.range || this.x < this.startX) this.dir *= -1;
-                this.slither += 0.15;
-            }
-            draw() {
-                const sx = this.x - scrollOffset;
-                if (sx < -100 || sx > canvas.width + 100) return;
-                
-                ctx.save();
-                ctx.translate(sx + 20, this.y + 30);
-                if (this.dir < 0) ctx.scale(-1, 1);
-                
-                // Draw segmented snake body
-                for(let i=0; i<5; i++) {
-                    let ox = -i * 10;
-                    let oy = Math.sin(this.slither - i * 0.5) * 8;
-                    ctx.fillStyle = i === 0 ? '#4caf50' : '#2e7d32';
-                    ctx.beginPath();
-                    ctx.arc(ox, oy, i === 0 ? 10 : 8 - i, 0, Math.PI * 2);
-                    ctx.fill();
-                    if (i > 0) {
-                        ctx.fillStyle = '#81c784';
-                        ctx.beginPath();
-                        ctx.arc(ox, oy - 2, 2, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                }
-                ctx.fillStyle = 'red';
-                ctx.beginPath(); ctx.arc(4, -2, 2.5, 0, Math.PI * 2); ctx.fill();
-                ctx.restore();
-            }
-        }
-
-        class Thorn {
-            constructor(x, y) {
-                this.x = x;
-                this.y = y;
-                this.width = 60;
-                this.height = 40;
-            }
-            draw() {
-                const sx = this.x - scrollOffset;
-                if (sx < -100 || sx > canvas.width + 100) return;
-                
-                ctx.fillStyle = '#1b3a1b';
-                for(let i=0; i<4; i++) {
-                    ctx.beginPath();
-                    ctx.arc(sx + 10 + i * 15, this.y + 30, 15, 0, Math.PI*2);
-                    ctx.fill();
-                }
-                
-                ctx.strokeStyle = '#aed581';
-                ctx.lineWidth = 2;
-                for(let i=0; i<6; i++) {
-                    let tx = sx + 5 + i * 10;
-                    ctx.beginPath();
-                    ctx.moveTo(tx, this.y + 35);
-                    ctx.lineTo(tx + 5, this.y + 5 + Math.random() * 5);
-                    ctx.stroke();
-                }
-            }
-        }
-
-        class Coconut {
-            constructor(x, y) {
-                this.x = x;
-                this.y = y;
-                this.vy = 0;
-                this.triggered = false;
-                this.width = 30;
-                this.height = 30;
-                this.active = true;
-            }
-            update() {
-                if (!this.active) return;
-                if (!this.triggered && Math.abs(player.x - this.x) < 180) this.triggered = true;
-                if (this.triggered) {
-                    this.vy += GRAVITY;
-                    this.y += this.vy;
-                }
-                if (this.y > GROUND_Y) this.active = false;
-            }
-            draw() {
-                if (!this.active) return;
-                const sx = this.x - scrollOffset;
-                const shake = (!this.triggered && Math.abs(player.x - this.x) < 250) ? Math.sin(Date.now()/40)*4 : 0;
-                
-                ctx.save();
-                ctx.translate(sx + 15 + shake, this.y + 15);
-                ctx.fillStyle = '#5d4037';
-                ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#3e2723';
-                for(let i=0; i<3; i++) {
-                    ctx.beginPath();
-                    ctx.arc(-4 + i*4, -2, 2, 0, Math.PI*2);
-                    ctx.fill();
-                }
-                ctx.restore();
-            }
-        }
-
-        class Platform {
-            constructor(x, y, w) {
-                this.x = x; this.y = y; this.width = w; this.height = 28;
-            }
-            draw() {
-                const sx = this.x - scrollOffset;
-                if (sx < -this.width || sx > canvas.width) return;
-                
-                ctx.fillStyle = '#3e2723';
-                ctx.fillRect(sx, this.y, this.width, this.height);
-                
-                ctx.strokeStyle = '#2d1b17';
-                ctx.lineWidth = 2;
-                for(let i=0; i<2; i++) {
-                    ctx.beginPath();
-                    ctx.moveTo(sx, this.y + 12 + i * 8);
-                    ctx.lineTo(sx + this.width, this.y + 12 + i * 8);
-                    ctx.stroke();
-                }
-
-                ctx.fillStyle = '#2e7d32';
-                ctx.fillRect(sx, this.y, this.width, 10);
-                for(let x=0; x < this.width; x += 25) {
-                    let drip = 5 + Math.sin(x/10 + Date.now()/1000) * 4;
-                    ctx.fillRect(sx + x, this.y + 10, 12, drip);
-                }
-            }
-        }
-
-        let player = new Player();
-        let platforms = [], items = [], enemies = [], thorns = [], coconuts = [], bgLayers = [];
-        let levelGoal = { x: LEVEL_WIDTH - 250, y: GROUND_Y - 140, w: 100, h: 140 };
-
-        function generateLevel() {
-            platforms = []; items = []; enemies = []; thorns = []; coconuts = []; bgLayers = [];
-            for(let i=0; i<35; i++) {
-                bgLayers.push({ x: i * 350 + Math.random()*200, y: 50 + Math.random()*200, size: 80 + Math.random()*150, speed: 0.1 + Math.random()*0.15, color: `rgba(15, ${45 + Math.random()*30}, 15, 0.4)` });
-            }
-            platforms.push(new Platform(0, GROUND_Y, 900));
-            for (let i = 1; i < 24; i++) {
-                const xBase = i * 260;
-                const py = 180 + Math.random() * 140;
-                const pw = 160 + Math.random() * 140;
-                const px = xBase + Math.random() * 40;
-                platforms.push(new Platform(px, py, pw));
-                if (Math.random() > 0.4) items.push({ x: px + pw/2 - 15, y: py - 45, w: 30, h: 30, collected: false });
-                if (i > 2 && Math.random() > 0.6) enemies.push(new Enemy(px + 30, py - 40, pw - 80));
-                if (i % 3 === 0) thorns.push(new Thorn(xBase + 110, GROUND_Y - 40));
-                if (i % 4 === 0) coconuts.push(new Coconut(xBase + 140, 0));
-            }
-            for (let i = 3; i < 22; i+=4) enemies.push(new Enemy(i * 380, GROUND_Y - 40, 200));
-        }
-
-        function checkCollisions() {
-            if (gameState !== 'PLAYING') return;
-            platforms.forEach(p => {
-                if (player.x + player.width > p.x && player.x < p.x + p.width && player.y + player.height > p.y && player.y + player.height < p.y + p.height + player.vy + 2) {
-                    if (player.vy >= 0) { player.vy = 0; player.y = p.y - player.height; if (!player.grounded) { player.grounded = true; player.jumpsRemaining = 2; player.rotation = 0; } }
-                }
-            });
-            items.forEach(item => {
-                if (!item.collected && player.x < item.x + item.w && player.x + player.width > item.x && player.y < item.y + item.h && player.y + player.height > item.y) {
-                    item.collected = true; score += 25; scoreVal.textContent = score;
-                }
-            });
-            if (invulnerable <= 0) {
-                enemies.forEach(enemy => {
-                    if (player.x < enemy.x + enemy.width && player.x + player.width > enemy.x && player.y < enemy.y + enemy.height && player.y + player.height > enemy.y) {
-                        if (player.vy > 0 && player.y + player.height < enemy.y + 15) {
-                            enemies = enemies.filter(e => e !== enemy);
-                            player.vy = JUMP_FORCE * 0.7; score += 100; scoreVal.textContent = score; player.jumpsRemaining = 1;
-                        } else playerHit();
-                    }
-                });
-                thorns.forEach(t => { if (player.x < t.x + t.width && player.x + player.width > t.x && player.y + player.height > t.y + 10) playerHit(); });
-                coconuts.forEach(c => { if (c.active && player.x < c.x + c.width && player.x + player.width > c.x && player.y < c.y + c.height && player.y + player.height > c.y) playerHit(); });
-            }
-            if (player.x + player.width > levelGoal.x + 20) gameWin();
-        }
-
-        function playerHit() {
-            lives--; updateLivesUI();
-            if (lives <= 0) gameOver();
-            else { invulnerable = 80; player.vy = -7; player.vx = player.facingRight ? -8 : 8; }
-        }
-
-        function updateLivesUI() {
-            let h = ""; for(let i=0; i<3; i++) h += (i < lives) ? "🐾 " : "🦴 ";
-            livesContainer.textContent = h;
-        }
-
-        function gameOver() { gameState = 'GAMEOVER'; endTitle.textContent = "Game Over"; endMsg.textContent = "The jungle was too thick!"; finalScore.textContent = score; endScreen.classList.remove('hidden'); }
-        function gameWin() { gameState = 'WIN'; endTitle.textContent = "Victory!"; endTitle.classList.add('win-text'); endMsg.textContent = "You're the king of the jungle!"; finalScore.textContent = score; endScreen.classList.remove('hidden'); }
-
-        function update() {
-            if (gameState !== 'PLAYING') return;
-            player.update();
-            enemies.forEach(e => e.update());
-            coconuts.forEach(c => c.update());
-            if (invulnerable > 0) invulnerable--;
-            scrollOffset += (player.x - canvas.width / 2 - scrollOffset) * 0.1;
-            scrollOffset = Math.max(0, Math.min(scrollOffset, LEVEL_WIDTH - canvas.width));
-            checkCollisions();
-        }
-
-        function draw() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
-            sky.addColorStop(0, '#001a33'); sky.addColorStop(1, '#004d99');
-            ctx.fillStyle = sky; ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            bgLayers.forEach(l => { ctx.fillStyle = l.color; ctx.beginPath(); ctx.arc((l.x - scrollOffset * l.speed) % 1500, l.y, l.size, 0, Math.PI * 2); ctx.fill(); });
-
-            ctx.fillStyle = '#0a1a0a'; ctx.fillRect(0 - (scrollOffset % 800), GROUND_Y, 1600, 100);
-            ctx.fillStyle = '#1b3a1b';
-            for(let i=0; i<20; i++) {
-                let gx = (i * 100 - scrollOffset) % 2000;
-                ctx.beginPath(); ctx.moveTo(gx, GROUND_Y); ctx.lineTo(gx+10, GROUND_Y-10); ctx.lineTo(gx+20, GROUND_Y); ctx.fill();
-            }
-
-            platforms.forEach(p => p.draw());
-            thorns.forEach(t => t.draw());
-            coconuts.forEach(c => c.draw());
-            
-            items.forEach(item => {
-                if (item.collected) return;
-                const sx = item.x - scrollOffset;
-                if (sx < -50 || sx > canvas.width + 50) return;
-                ctx.save();
-                ctx.translate(sx + 15, item.y + 15 + Math.sin(Date.now()/200)*5);
-                ctx.fillStyle = '#d32f2f'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI*2); ctx.fill(); 
-                ctx.fillStyle = '#81c784'; ctx.beginPath(); ctx.ellipse(5, -10, 8, 4, 0.5, 0, Math.PI*2); ctx.fill(); 
-                ctx.restore();
-            });
-
-            enemies.forEach(e => e.draw());
-            
-            const gx = levelGoal.x - scrollOffset;
-            ctx.fillStyle = '#3e2723'; ctx.fillRect(gx + 40, levelGoal.y, 15, 140); 
-            ctx.fillStyle = '#fbc02d'; 
-            ctx.beginPath(); ctx.arc(gx + 47, levelGoal.y + 30, 25, Math.PI, 0); ctx.lineTo(gx+72, levelGoal.y+60); ctx.lineTo(gx+22, levelGoal.y+60); ctx.fill();
-            ctx.fillStyle = '#fdd835'; ctx.beginPath(); ctx.arc(gx+47, levelGoal.y+60, 5, 0, Math.PI*2); ctx.fill(); 
-
-            player.draw();
-        }
-
-        function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
-        startBtn.addEventListener('click', () => { gameState = 'PLAYING'; startScreen.classList.add('hidden'); score = 0; lives = 3; scoreVal.textContent = score; updateLivesUI(); player.reset(); });
-        restartBtn.addEventListener('click', () => { gameState = 'PLAYING'; endScreen.classList.add('hidden'); score = 0; lives = 3; scoreVal.textContent = score; updateLivesUI(); generateLevel(); player.reset(); scrollOffset = 0; });
-        canvas.width = 800; canvas.height = 450;
-        generateLevel(); gameLoop();
-    </script>
+    <script src="scripts/main.js"></script>
 </body>
 </html>
