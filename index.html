@@ -4,417 +4,112 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Midnight Keys</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            background-color: #0a0a0c;
-            overflow: hidden;
-            touch-action: none;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-        canvas {
-            display: block;
-            margin: 0 auto;
-            box-shadow: 0 0 50px rgba(139, 92, 246, 0.3);
-        }
-        .retro-text {
-            text-shadow: 0 0 10px rgba(139, 92, 246, 0.8), 0 0 20px rgba(139, 92, 246, 0.5);
-        }
-        .lane-key {
-            transition: transform 0.1s;
-        }
-        .lane-key.pressed {
-            transform: scale(0.95);
-            background: rgba(139, 92, 246, 0.4);
-        }
-        @keyframes rank-pop {
-            0% { transform: scale(0.5); opacity: 0; }
-            80% { transform: scale(1.1); }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .rank-animate {
-            animation: rank-pop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-        }
-    </style>
+    <link rel="stylesheet" href="assets/index.css">
 </head>
-<body class="flex flex-col items-center justify-center min-h-screen text-white">
+<body>
+    <div class="app-shell">
+        <div class="aurora aurora-a"></div>
+        <div class="aurora aurora-b"></div>
 
-    <!-- Start Screen -->
-    <div id="start-screen" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black bg-opacity-95">
-        <h1 class="text-6xl font-black mb-4 retro-text tracking-tighter italic">MIDNIGHT KEYS</h1>
-        <p class="mb-8 text-gray-400 text-center max-w-md px-6">
-            Choose your tempo. Hit the blocks as they cross the line.
-        </p>
-        
-        <div class="flex flex-col gap-4 w-64">
-            <button onclick="startGame('easy')" class="group relative px-6 py-4 bg-green-900/40 border border-green-500 hover:bg-green-500 rounded-xl font-bold text-xl transition-all">
-                <span class="relative z-10">EASY</span>
-                <div class="absolute inset-0 bg-green-500 opacity-0 group-hover:opacity-20 blur-lg transition-opacity"></div>
-            </button>
-            <button onclick="startGame('normal')" class="group relative px-6 py-4 bg-violet-900/40 border border-violet-500 hover:bg-violet-500 rounded-xl font-bold text-xl transition-all">
-                <span class="relative z-10">NORMAL</span>
-                <div class="absolute inset-0 bg-violet-500 opacity-0 group-hover:opacity-20 blur-lg transition-opacity"></div>
-            </button>
-            <button onclick="startGame('hard')" class="group relative px-6 py-4 bg-red-900/40 border border-red-500 hover:bg-red-500 rounded-xl font-bold text-xl transition-all">
-                <span class="relative z-10 text-white">HARD</span>
-                <div class="absolute inset-0 bg-red-500 opacity-0 group-hover:opacity-20 blur-lg transition-opacity"></div>
-            </button>
-        </div>
-    </div>
-
-    <!-- Results Screen -->
-    <div id="result-screen" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center bg-black bg-opacity-95 backdrop-blur-sm">
-        <h2 class="text-2xl font-bold text-violet-400 mb-2 uppercase tracking-widest">Performance Review</h2>
-        <div id="rank-display" class="text-9xl font-black italic mb-6 rank-animate">S</div>
-        <div class="grid grid-cols-2 gap-8 mb-10 text-center">
-            <div>
-                <p class="text-gray-500 uppercase text-xs tracking-widest">Final Score</p>
-                <p id="final-score" class="text-3xl font-bold">000000</p>
+        <section id="start-screen" class="overlay-screen">
+            <div class="panel hero-panel">
+                <p class="eyebrow">Synth Rush Setlist</p>
+                <h1>Midnight Keys</h1>
+                <p class="hero-copy">
+                    Four lanes. One rising set. Build groove, trigger Burst, and survive the finale.
+                </p>
+                <div class="difficulty-grid">
+                    <button class="difficulty-button easy" data-difficulty="easy">
+                        <span class="difficulty-name">Easy</span>
+                        <span class="difficulty-copy">Wide timing window, softer chart, clean ramp.</span>
+                    </button>
+                    <button class="difficulty-button normal" data-difficulty="normal">
+                        <span class="difficulty-name">Normal</span>
+                        <span class="difficulty-copy">Balanced density with chords and fast crossovers.</span>
+                    </button>
+                    <button class="difficulty-button hard" data-difficulty="hard">
+                        <span class="difficulty-name">Hard</span>
+                        <span class="difficulty-copy">Tighter timing, busier phrases, full finale pressure.</span>
+                    </button>
+                </div>
+                <div class="control-guide">
+                    <span>D F J K</span>
+                    <span>Tap lanes on mobile</span>
+                    <span>Space activates Burst</span>
+                </div>
             </div>
-            <div>
-                <p class="text-gray-500 uppercase text-xs tracking-widest">Accuracy</p>
-                <p id="final-accuracy" class="text-3xl font-bold text-violet-300">0%</p>
+        </section>
+
+        <section id="result-screen" class="overlay-screen hidden">
+            <div class="panel result-panel">
+                <p class="eyebrow">Performance Review</p>
+                <div id="rank-display" class="rank-display">A</div>
+                <div class="result-grid">
+                    <div>
+                        <span class="result-label">Score</span>
+                        <strong id="final-score">000000</strong>
+                    </div>
+                    <div>
+                        <span class="result-label">Accuracy</span>
+                        <strong id="final-accuracy">0%</strong>
+                    </div>
+                    <div>
+                        <span class="result-label">Peak Streak</span>
+                        <strong id="final-streak">0</strong>
+                    </div>
+                    <div>
+                        <span class="result-label">Sections Cleared</span>
+                        <strong id="final-sections">0 / 0</strong>
+                    </div>
+                </div>
+                <button id="restart-button" class="primary-button" type="button">Play Again</button>
             </div>
-        </div>
-        <button onclick="location.reload()" class="px-10 py-4 bg-white text-black hover:bg-gray-200 rounded-full font-bold text-xl transition-all transform hover:scale-105">
-            TRY AGAIN
-        </button>
+        </section>
+
+        <header id="hud" class="hud hidden">
+            <div class="hud-block">
+                <span class="label">Score</span>
+                <strong id="score-value">000000</strong>
+            </div>
+            <div class="hud-block center">
+                <span class="label">Streak</span>
+                <strong id="combo-value">0</strong>
+                <span class="subtext" id="section-name">Pulse Check</span>
+            </div>
+            <div class="hud-block right">
+                <span class="label">Accuracy</span>
+                <strong id="accuracy-value">100%</strong>
+                <span class="subtext" id="time-remaining">0:00</span>
+            </div>
+        </header>
+
+        <section class="meter-bar hidden" id="meter-bar">
+            <div class="meter-copy">
+                <span class="label">Burst</span>
+                <span id="burst-state">Charge the meter with clean hits.</span>
+            </div>
+            <div class="meter-track">
+                <div id="burst-fill" class="meter-fill"></div>
+            </div>
+        </section>
+
+        <main class="stage-frame">
+            <div class="feedback-layer">
+                <div id="feedback" class="feedback-text"></div>
+                <div id="section-banner" class="section-banner"></div>
+            </div>
+            <canvas id="game-canvas" aria-label="Midnight Keys game board"></canvas>
+        </main>
+
+        <section class="controls-dock" id="controls-dock">
+            <button class="lane-button lane-0" data-lane="0" type="button">D</button>
+            <button class="lane-button lane-1" data-lane="1" type="button">F</button>
+            <button class="lane-button lane-2" data-lane="2" type="button">J</button>
+            <button class="lane-button lane-3" data-lane="3" type="button">K</button>
+            <button class="burst-button" id="burst-button" type="button">Burst</button>
+        </section>
     </div>
 
-    <!-- In-Game UI -->
-    <div id="game-ui" class="absolute top-8 left-0 right-0 pointer-events-none flex justify-between px-10 items-start z-10 opacity-0 transition-opacity duration-500">
-        <div class="flex flex-col">
-            <span class="text-xs uppercase tracking-widest text-violet-400 font-bold">Score</span>
-            <span id="score-val" class="text-4xl font-black">000000</span>
-        </div>
-        <div class="flex flex-col items-center">
-            <span id="combo-val" class="text-6xl font-black text-white opacity-0 transition-all duration-75">0</span>
-            <span id="combo-label" class="text-xs uppercase tracking-widest text-violet-300 opacity-0">Combo</span>
-        </div>
-        <div class="flex flex-col items-end">
-            <span class="text-xs uppercase tracking-widest text-violet-400 font-bold">Accuracy</span>
-            <span id="accuracy-val" class="text-2xl font-mono">100%</span>
-        </div>
-    </div>
-
-    <!-- Feedback text (PERFECT/MISS) -->
-    <div id="feedback" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-black italic pointer-events-none z-10"></div>
-
-    <canvas id="gameCanvas"></canvas>
-
-    <div id="controls-hint" class="fixed bottom-4 text-gray-500 text-xs uppercase tracking-widest opacity-50">
-        [D] [F] [J] [K] or Touch Lanes
-    </div>
-
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const startScreen = document.getElementById('start-screen');
-        const resultScreen = document.getElementById('result-screen');
-        const gameUI = document.getElementById('game-ui');
-        const scoreEl = document.getElementById('score-val');
-        const comboEl = document.getElementById('combo-val');
-        const comboLabelEl = document.getElementById('combo-label');
-        const accuracyEl = document.getElementById('accuracy-val');
-        const feedbackEl = document.getElementById('feedback');
-
-        // Game Constants
-        const LANE_COUNT = 4;
-        const KEY_MAP = { 'd': 0, 'f': 1, 'j': 2, 'k': 3 };
-        const LANE_KEYS = ['D', 'F', 'J', 'K'];
-        const HIT_ZONE_Y_PCT = 0.85; 
-        const HIT_WINDOW = 120;
-        const PERFECT_WINDOW = 50;
-        const TRACK_DURATION = 35000; // 35 seconds
-
-        // Configs per difficulty
-        const CONFIGS = {
-            easy: { speed: 0.4, tempo: 800, chordChance: 0.05, complexity: 1 },
-            normal: { speed: 0.65, tempo: 500, chordChance: 0.15, complexity: 2 },
-            hard: { speed: 0.9, tempo: 350, chordChance: 0.35, complexity: 4 }
-        };
-
-        // State
-        let currentConfig = CONFIGS.normal;
-        let width, height, laneWidth;
-        let score = 0;
-        let combo = 0;
-        let totalNotesCount = 0;
-        let hitNotes = 0;
-        let gameActive = false;
-        let startTime = 0;
-        let notes = [];
-        let particles = [];
-        let laneFlashes = [0, 0, 0, 0];
-
-        // Audio
-        let audioCtx;
-        function initAudio() {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-
-        function playPianoTone(freq) {
-            if (!audioCtx) return;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start();
-            osc.stop(audioCtx.currentTime + 0.4);
-        }
-
-        const FREQS = [261.63, 329.63, 392.00, 523.25];
-
-        function generateBeatmap(difficulty) {
-            const cfg = CONFIGS[difficulty];
-            const map = [];
-            const duration = TRACK_DURATION;
-            const tempo = cfg.tempo;
-            
-            for (let t = 2500; t < duration; t += tempo) {
-                // Main note
-                map.push({ time: t, lane: Math.floor(Math.random() * 4) });
-                
-                // Chords (double notes)
-                if (Math.random() < cfg.chordChance) {
-                    let secondLane = (map[map.length-1].lane + (Math.random() > 0.5 ? 1 : 2)) % 4;
-                    map.push({ time: t, lane: secondLane });
-                }
-                
-                // Complexity runs (fast notes)
-                if (cfg.complexity >= 2 && t % (tempo * 4) === 0) {
-                    map.push({ time: t + (tempo/2), lane: (map[map.length-1].lane + 1) % 4 });
-                }
-
-                // Hard-mode extra bursts
-                if (cfg.complexity >= 4 && Math.random() < 0.2) {
-                    map.push({ time: t + (tempo/4), lane: (map[map.length-1].lane + 2) % 4 });
-                }
-            }
-            return map.sort((a,b) => a.time - b.time);
-        }
-
-        function resize() {
-            width = Math.min(window.innerWidth, 500);
-            height = window.innerHeight;
-            laneWidth = width / LANE_COUNT;
-            canvas.width = width;
-            canvas.height = height;
-        }
-
-        window.addEventListener('resize', resize);
-        resize();
-
-        class Particle {
-            constructor(x, y, color) {
-                this.x = x; this.y = y;
-                this.vx = (Math.random() - 0.5) * 12;
-                this.vy = (Math.random() - 0.5) * 12;
-                this.alpha = 1; this.color = color;
-            }
-            update() { this.x += this.vx; this.y += this.vy; this.alpha -= 0.03; }
-            draw() {
-                ctx.globalAlpha = this.alpha;
-                ctx.fillStyle = this.color;
-                ctx.beginPath(); ctx.arc(this.x, this.y, 4, 0, Math.PI * 2); ctx.fill();
-                ctx.globalAlpha = 1;
-            }
-        }
-
-        function handleInput(laneIndex) {
-            if (!gameActive) return;
-            laneFlashes[laneIndex] = 1.0;
-            playPianoTone(FREQS[laneIndex]);
-
-            const currentTime = performance.now() - startTime;
-            const hitZoneY = height * HIT_ZONE_Y_PCT;
-            
-            let found = false;
-            for (let i = 0; i < notes.length; i++) {
-                const note = notes[i];
-                if (note.lane === laneIndex && !note.hit) {
-                    const diff = Math.abs(currentTime - note.time);
-                    if (diff < HIT_WINDOW) {
-                        note.hit = true;
-                        hitNotes++;
-                        combo++;
-                        let points = 0;
-                        if (diff < PERFECT_WINDOW) {
-                            points = 100;
-                            showFeedback('PERFECT', '#fcd34d');
-                        } else {
-                            points = 50;
-                            showFeedback('GOOD', '#a78bfa');
-                        }
-                        score += points * (1 + Math.floor(combo / 10) * 0.1);
-                        createExplosion(laneIndex * laneWidth + laneWidth/2, hitZoneY);
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            if (!found) combo = 0;
-            updateUI();
-        }
-
-        function createExplosion(x, y) {
-            for (let i = 0; i < 15; i++) particles.push(new Particle(x, y, '#a78bfa'));
-        }
-
-        function showFeedback(text, color) {
-            feedbackEl.innerText = text;
-            feedbackEl.style.color = color;
-            feedbackEl.classList.remove('animate-ping');
-            void feedbackEl.offsetWidth;
-            feedbackEl.classList.add('animate-ping');
-        }
-
-        function updateUI() {
-            scoreEl.innerText = Math.floor(score).toString().padStart(6, '0');
-            comboEl.innerText = combo;
-            comboEl.style.opacity = combo > 0 ? '1' : '0';
-            comboLabelEl.style.opacity = combo > 0 ? '1' : '0';
-            const acc = totalNotesCount > 0 ? Math.round((hitNotes / totalNotesCount) * 100) : 100;
-            accuracyEl.innerText = `${acc}%`;
-        }
-
-        function calculateRank(accuracy) {
-            if (accuracy >= 98) return { r: 'S', c: '#fcd34d' };
-            if (accuracy >= 85) return { r: 'A', c: '#a78bfa' };
-            if (accuracy >= 70) return { r: 'B', c: '#60a5fa' };
-            if (accuracy >= 55) return { r: 'C', c: '#9ca3af' };
-            return { r: 'F', c: '#ef4444' };
-        }
-
-        function endGame() {
-            gameActive = false;
-            const finalAcc = totalNotesCount > 0 ? Math.round((hitNotes / totalNotesCount) * 100) : 0;
-            const rank = calculateRank(finalAcc);
-            
-            document.getElementById('final-score').innerText = Math.floor(score).toString().padStart(6, '0');
-            document.getElementById('final-accuracy').innerText = `${finalAcc}%`;
-            const rankEl = document.getElementById('rank-display');
-            rankEl.innerText = rank.r;
-            rankEl.style.color = rank.c;
-            
-            resultScreen.classList.remove('hidden');
-        }
-
-        function startGame(difficulty) {
-            currentConfig = CONFIGS[difficulty];
-            initAudio();
-            startScreen.classList.add('hidden');
-            gameUI.classList.remove('opacity-0');
-            
-            gameActive = true;
-            startTime = performance.now();
-            const rawMap = generateBeatmap(difficulty);
-            notes = rawMap.map(n => ({...n, hit: false}));
-            totalNotesCount = notes.length;
-            
-            gameLoop();
-        }
-
-        function gameLoop() {
-            if (!gameActive) return;
-            const currentTime = performance.now() - startTime;
-
-            // Track over?
-            if (currentTime > TRACK_DURATION + 2000) {
-                endGame();
-                return;
-            }
-
-            ctx.fillStyle = '#0a0a0c';
-            ctx.fillRect(0, 0, width, height);
-
-            // Lanes
-            for (let i = 0; i < LANE_COUNT; i++) {
-                ctx.strokeStyle = '#1e1e24';
-                ctx.beginPath(); ctx.moveTo(i * laneWidth, 0); ctx.lineTo(i * laneWidth, height); ctx.stroke();
-                if (laneFlashes[i] > 0) {
-                    ctx.fillStyle = `rgba(139, 92, 246, ${laneFlashes[i] * 0.2})`;
-                    ctx.fillRect(i * laneWidth, 0, laneWidth, height);
-                    laneFlashes[i] -= 0.08;
-                }
-            }
-
-            const hitZoneY = height * HIT_ZONE_Y_PCT;
-            ctx.strokeStyle = '#8b5cf6';
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(0, hitZoneY); ctx.lineTo(width, hitZoneY); ctx.stroke();
-            ctx.lineWidth = 1;
-
-            // Draw notes
-            for (let i = notes.length - 1; i >= 0; i--) {
-                const note = notes[i];
-                const noteY = (currentTime - note.time) * currentConfig.speed + hitZoneY;
-
-                if (!note.hit) {
-                    const x = note.lane * laneWidth + 6;
-                    const y = noteY - 15;
-                    const w = laneWidth - 12;
-                    const h = 30;
-                    
-                    ctx.fillStyle = '#fff';
-                    ctx.shadowBlur = 10;
-                    ctx.shadowColor = '#8b5cf6';
-                    ctx.beginPath();
-                    ctx.roundRect(x, y, w, h, 8);
-                    ctx.fill();
-                    ctx.shadowBlur = 0;
-
-                    if (noteY > height + 50) {
-                        note.hit = true; // Mark as processed
-                        combo = 0;
-                        showFeedback('MISS', '#ef4444');
-                        updateUI();
-                    }
-                }
-            }
-
-            for (let i = particles.length - 1; i >= 0; i--) {
-                particles[i].update();
-                particles[i].draw();
-                if (particles[i].alpha <= 0) particles.splice(i, 1);
-            }
-
-            ctx.fillStyle = '#4b5563';
-            ctx.font = 'bold 16px sans-serif';
-            ctx.textAlign = 'center';
-            for (let i = 0; i < LANE_COUNT; i++) {
-                ctx.fillText(LANE_KEYS[i], i * laneWidth + laneWidth/2, hitZoneY + 40);
-            }
-
-            requestAnimationFrame(gameLoop);
-        }
-
-        // Listeners
-        window.addEventListener('keydown', (e) => {
-            const lane = KEY_MAP[e.key.toLowerCase()];
-            if (lane !== undefined) handleInput(lane);
-        });
-
-        canvas.addEventListener('mousedown', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const lane = Math.floor(x / (rect.width / LANE_COUNT));
-            if (lane >= 0 && lane < 4) handleInput(lane);
-        });
-
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            const touch = e.touches[0];
-            const rect = canvas.getBoundingClientRect();
-            const x = touch.clientX - rect.left;
-            const lane = Math.floor(x / (rect.width / LANE_COUNT));
-            if (lane >= 0 && lane < 4) handleInput(lane);
-        }, {passive: false});
-
-    </script>
+    <script type="module" src="scripts/main.js"></script>
 </body>
 </html>
