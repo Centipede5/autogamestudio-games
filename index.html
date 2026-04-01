@@ -24,21 +24,25 @@
                 <div class="stat-card"><span class="panel-label">Floor</span><strong id="floor-num">1</strong></div>
                 <div class="stat-card"><span class="panel-label">Damage</span><strong id="stat-dmg">3.0</strong></div>
                 <div class="stat-card"><span class="panel-label">Speed</span><strong id="stat-spd">3.6</strong></div>
+                <div class="stat-card"><span class="panel-label">Gold</span><strong id="stat-gold">0</strong></div>
                 <div class="stat-card"><span class="panel-label">Relics</span><strong id="stat-relics">0</strong></div>
             </div>
             <div class="room-strip">
                 <span class="panel-label">Room</span>
-                <strong id="room-label">Sanctuary</strong>
+                <div class="room-copy">
+                    <strong id="room-label">Sanctuary</strong>
+                    <span id="biome-label" class="room-theme">Cinder Approach</span>
+                </div>
             </div>
             <div class="run-overview">
                 <div class="overview-card">
                     <span class="panel-label">Objective</span>
-                    <strong id="objective-text">Choose a door and clear the floor.</strong>
+                    <strong id="objective-text">Choose a door, earn gold, and clear the floor.</strong>
                 </div>
                 <div class="overview-card">
                     <div class="overview-header">
                         <span class="panel-label">Floor Map</span>
-                        <span class="map-legend">Boss red, elite gold</span>
+                        <span class="map-legend">Boss red, shop teal, elite gold</span>
                     </div>
                     <div id="minimap" class="minimap" aria-label="Floor map"></div>
                 </div>
@@ -62,8 +66,8 @@
             <div class="controls-copy">
                 <p><strong>Desktop:</strong> <code>WASD</code> to move, hold the mouse on the arena to aim and fire. Arrow keys also fire.</p>
                 <p><strong>Touch:</strong> drag the left pad to move and the right pad to aim and fire.</p>
-                <p><strong>Goal:</strong> clear each room to unlock doors, chase treasure rooms, and step into the trapdoor after the boss falls.</p>
-                <p><strong>Routing:</strong> watch the floor map for treasure rooms and elite chambers with guaranteed rare relics.</p>
+                <p><strong>Goal:</strong> clear each room to unlock doors, gather gold, and step into the trapdoor after the floor boss falls.</p>
+                <p><strong>Routing:</strong> treasure rooms and kills feed your gold total, then shop rooms let you buy upgrades by walking into an offer.</p>
             </div>
             <div class="touch-row">
                 <div class="touch-pad" id="move-pad">
@@ -82,7 +86,7 @@
         <section class="log-panel" aria-label="Run feed">
             <div class="log-header">
                 <span class="panel-label">Run Feed</span>
-                <span class="log-hint">Treasure rooms start on floor 2. Elite chambers start on floor 3.</span>
+                <span class="log-hint">Treasure and shop rooms start on floor 2. Elite chambers start on floor 3.</span>
             </div>
             <div id="log" class="log"></div>
         </section>

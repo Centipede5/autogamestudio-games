@@ -1,4 +1,4 @@
-import { CONFIG, ITEM_POOL, ROOM_NAMES, ROOM_TINTS } from "./game-data.js";
+import { CONFIG, FLOOR_THEMES, ITEM_POOL, ROOM_NAMES, ROOM_TINTS } from "./game-data.js";
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -9,8 +9,10 @@ const ui = {
     floor: document.getElementById("floor-num"),
     damage: document.getElementById("stat-dmg"),
     speed: document.getElementById("stat-spd"),
+    gold: document.getElementById("stat-gold"),
     relics: document.getElementById("stat-relics"),
     room: document.getElementById("room-label"),
+    biome: document.getElementById("biome-label"),
     objective: document.getElementById("objective-text"),
     minimap: document.getElementById("minimap"),
     banner: document.getElementById("pickup-banner"),
@@ -49,6 +51,7 @@ function createPlayer() {
         pierce: 0,
         spreadPairs: 0,
         clearHeal: 0,
+        gold: 0,
         relics: 0,
         lastFire: 0,
         invulnUntil: 0
@@ -69,6 +72,7 @@ function createTouchState() {
 const gameState = {
     active: true,
     floor: 1,
+    theme: FLOOR_THEMES[0],
     map: {},
     currentRoom: null,
     keys: {},
@@ -87,6 +91,7 @@ const gameState = {
     player: createPlayer(),
     shake: 0,
     bannerTimer: 0,
+    shopDenyUntil: 0,
     lastTick: 0
 };
 
@@ -122,9 +127,16 @@ function weightedPick(entries) {
     return entries[entries.length - 1];
 }
 
+function getFloorTheme(floor) {
+    return FLOOR_THEMES[(floor - 1) % FLOOR_THEMES.length];
+}
+
 function getRoomName(room) {
     if (room.type === "combat" && room.elite) {
         return "Elite Chamber";
+    }
+    if (room.type === "boss") {
+        return `${gameState.theme.boss.name} Lair`;
     }
     return ROOM_NAMES[room.type] || "Unknown";
 }
@@ -132,17 +144,23 @@ function getRoomName(room) {
 function getRoomObjective(room) {
     if (room.type === "start") {
         return gameState.floor === 1
-            ? "Choose a door, clear rooms, and hunt the boss."
-            : "Use the map to route toward treasure or the boss.";
+            ? "Choose a route, earn gold, and hunt the floor boss."
+            : "Use the map to route into treasure and shop rooms before the boss.";
     }
 
     if (room.type === "treasure") {
-        return room.items.length ? "Claim the treasure relic before moving on." : "Treasure secured. Use the open doors to keep routing.";
+        return room.items.length ? "Claim the coin cache and relic before moving on." : "Treasure secured. Use the open doors to keep routing.";
+    }
+
+    if (room.type === "shop") {
+        return room.items.length
+            ? "Spend gold by walking into an offer. Rare upgrades cost more."
+            : "The broker is sold out. Take the open doors onward.";
     }
 
     if (room.type === "boss") {
         if (!room.cleared) {
-            return "Boss room. Dodge the volleys and finish the heart.";
+            return `${gameState.theme.boss.name} is active. Dodge the pattern and keep firing.`;
         }
         return room.items.length
             ? "Claim the rare relic, then step into the trapdoor."
@@ -191,21 +209,31 @@ function findSpawnPoint() {
 
 function createEnemy(kind) {
     const spawn = findSpawnPoint();
+    const depthHpScale = 1 + (gameState.floor - 1) * 0.12;
+    const depthSpeedScale = 1 + (gameState.floor - 1) * 0.03;
 
     if (kind === "boss") {
-        const bossHp = 28 + gameState.floor * 11;
+        const bossProfile = gameState.theme.boss;
+        const bossHp = Math.round((28 + gameState.floor * 11) * 1.08);
         return {
             kind,
+            bossId: bossProfile.id,
+            bossName: bossProfile.name,
+            bossColor: bossProfile.color,
+            shotColor: bossProfile.shotColor,
             x: ROOM_CENTER.x,
             y: CONFIG.wallPadding + 110,
             radius: 30,
             hp: bossHp,
             maxHp: bossHp,
             speed: 1.05 + gameState.floor * 0.04,
-            contactDamage: 1,
+            contactDamage: 1 + (gameState.floor - 1) * 0.08,
             nextShot: performance.now() + 900,
-            orbitDir: 1,
+            orbitDir: Math.random() < 0.5 ? -1 : 1,
+            strafeDir: Math.random() < 0.5 ? -1 : 1,
             phase: 0,
+            dashUntil: 0,
+            dashAngle: 0,
             flash: 0
         };
     }
@@ -222,10 +250,10 @@ function createEnemy(kind) {
         x: spawn.x,
         y: spawn.y,
         radius: base.radius,
-        hp: base.hp,
-        maxHp: base.hp,
-        speed: base.speed,
-        contactDamage: base.contactDamage,
+        hp: Math.round(base.hp * depthHpScale * 10) / 10,
+        maxHp: Math.round(base.hp * depthHpScale * 10) / 10,
+        speed: base.speed * depthSpeedScale,
+        contactDamage: base.contactDamage + (gameState.floor - 1) * 0.05,
         nextShot: base.nextShot,
         orbitDir: base.orbitDir,
         flash: 0
@@ -281,7 +309,7 @@ function createRoom(x, y, type) {
         items: [],
         bullets: [],
         enemyBullets: [],
-        cleared: type === "start" || type === "treasure",
+        cleared: type === "start" || type === "treasure" || type === "shop",
         doors: { top: false, bottom: false, left: false, right: false },
         trapdoor: false,
         visited: false,
@@ -326,6 +354,8 @@ function createItem(rarity, x, y) {
     const picked = weightedPick(sourcePool);
 
     return {
+        type: "relic",
+        countsAsRelic: true,
         ...picked,
         x,
         y,
@@ -334,12 +364,106 @@ function createItem(rarity, x, y) {
     };
 }
 
+function createGoldPickup(value, x, y) {
+    return {
+        id: `gold-${Math.random().toString(36).slice(2, 8)}`,
+        type: "gold",
+        countsAsRelic: false,
+        name: "Coin Cache",
+        label: `${value}G`,
+        color: "#facc15",
+        text: `Gain ${value} gold.`,
+        value,
+        x,
+        y,
+        radius: 15,
+        phase: Math.random() * Math.PI * 2
+    };
+}
+
+function createShopOffer(template, x, y) {
+    return {
+        type: "relic",
+        countsAsRelic: true,
+        ...template,
+        x,
+        y,
+        cost: template.shopCost || (template.rarity === "rare" ? 12 : 7),
+        radius: 15,
+        phase: Math.random() * Math.PI * 2
+    };
+}
+
+function createHealOffer(x, y) {
+    const healAmount = Math.min(3, 2 + Math.floor(gameState.floor / 4));
+    return {
+        id: `heal-${gameState.floor}`,
+        type: "relic",
+        countsAsRelic: false,
+        name: "Red Draught",
+        label: "HEAL",
+        color: "#fb7185",
+        text: `Restore ${healAmount} HP.`,
+        heal: healAmount,
+        cost: 5 + Math.floor(gameState.floor / 2),
+        x,
+        y,
+        radius: 15,
+        phase: Math.random() * Math.PI * 2
+    };
+}
+
+function pickUniqueItems(pool, count) {
+    const picked = [];
+    const used = new Set();
+
+    while (picked.length < count && used.size < pool.length) {
+        const candidate = weightedPick(pool.filter((item) => !used.has(item.id)));
+        picked.push(candidate);
+        used.add(candidate.id);
+    }
+
+    return picked;
+}
+
+function stockShopRoom(room) {
+    const eligible = ITEM_POOL.filter((item) => item.minFloor <= gameState.floor + 1);
+    const commonPool = eligible.filter((item) => item.rarity === "common");
+    const featured = pickUniqueItems(eligible, 2);
+    const leftSource = featured.find((item) => item.rarity === "common") || pickUniqueItems(commonPool.length ? commonPool : eligible, 1)[0];
+    const centerSource = featured.find((item) => item.id !== leftSource?.id) || featured[0];
+    const offers = [
+        ...(leftSource ? [createShopOffer(leftSource, ROOM_CENTER.x - 108, ROOM_CENTER.y + 26)] : []),
+        ...(centerSource ? [createShopOffer(centerSource, ROOM_CENTER.x, ROOM_CENTER.y - 52)] : []),
+        createHealOffer(ROOM_CENTER.x + 108, ROOM_CENTER.y + 26)
+    ];
+    room.items = offers;
+}
+
+function setupTreasureRoom(room) {
+    room.type = "treasure";
+    room.enemies = [];
+    room.cleared = true;
+    room.items = [
+        createGoldPickup(4 + gameState.floor * 2, ROOM_CENTER.x - 52, ROOM_CENTER.y + 8),
+        createItem(gameState.floor >= 3 ? "rare" : "common", ROOM_CENTER.x + 52, ROOM_CENTER.y - 8)
+    ];
+}
+
+function setupShopRoom(room) {
+    room.type = "shop";
+    room.enemies = [];
+    room.cleared = true;
+    stockShopRoom(room);
+}
+
 function dropItem(room, rarity, x, y) {
     room.items.push(createItem(rarity, x, y));
     room.lootDropped = true;
 }
 
 function generateFloor() {
+    gameState.theme = getFloorTheme(gameState.floor);
     gameState.map = {};
     const roomCount = 6 + gameState.floor * 2;
     const coords = [{ x: 0, y: 0 }];
@@ -371,24 +495,19 @@ function generateFloor() {
     }
 
     if (gameState.floor >= 2) {
-        const treasureCandidates = Object.values(gameState.map).filter(
+        const branchRooms = Object.values(gameState.map).filter(
             (room) => room.type === "combat" && Math.abs(room.x) + Math.abs(room.y) >= 2
         );
-        if (treasureCandidates.length) {
-            const treasureRoom = treasureCandidates[rand(0, treasureCandidates.length - 1)];
-            treasureRoom.type = "treasure";
-            treasureRoom.enemies = [];
-            treasureRoom.cleared = true;
-            treasureRoom.items = [createItem(gameState.floor >= 3 ? "rare" : "common", ROOM_CENTER.x, ROOM_CENTER.y)];
+        if (branchRooms.length) {
+            const treasureRoom = branchRooms.splice(rand(0, branchRooms.length - 1), 1)[0];
+            setupTreasureRoom(treasureRoom);
         }
-    }
-
-    if (gameState.floor >= 3) {
-        const eliteCandidates = Object.values(gameState.map).filter(
-            (room) => room.type === "combat" && Math.abs(room.x) + Math.abs(room.y) >= 2
-        );
-        if (eliteCandidates.length) {
-            makeEliteRoom(eliteCandidates[rand(0, eliteCandidates.length - 1)]);
+        if (branchRooms.length) {
+            const shopRoom = branchRooms.splice(rand(0, branchRooms.length - 1), 1)[0];
+            setupShopRoom(shopRoom);
+        }
+        if (gameState.floor >= 3 && branchRooms.length) {
+            makeEliteRoom(branchRooms[rand(0, branchRooms.length - 1)]);
         }
     }
 
@@ -470,13 +589,29 @@ function updateUi() {
     ui.floor.textContent = String(gameState.floor);
     ui.damage.textContent = player.damage.toFixed(1);
     ui.speed.textContent = player.speed.toFixed(2);
+    ui.gold.textContent = String(player.gold);
     ui.relics.textContent = String(player.relics);
     ui.room.textContent = getRoomName(gameState.currentRoom);
+    ui.biome.textContent = gameState.theme.name;
     ui.objective.textContent = getRoomObjective(gameState.currentRoom);
     renderMinimap();
 }
 
-function applyItem(item) {
+function awardGold(amount, x, y, quiet = false) {
+    if (amount <= 0) {
+        return;
+    }
+
+    gameState.player.gold += amount;
+    spawnParticles(x, y, "#facc15", quiet ? 6 : 12, quiet ? 2.2 : 3);
+    if (!quiet) {
+        showBanner(`+${amount} gold`);
+        addLog(`You pocket ${amount} gold.`);
+    }
+    updateUi();
+}
+
+function applyItem(item, logText) {
     const player = gameState.player;
     player.damage += item.damage || 0;
     player.speed = Math.max(2.4, player.speed + (item.speed || 0));
@@ -486,13 +621,38 @@ function applyItem(item) {
     player.pierce += item.pierce || 0;
     player.spreadPairs += item.spreadPairs || 0;
     player.clearHeal += item.clearHeal || 0;
-    player.relics += 1;
+    if (item.countsAsRelic !== false) {
+        player.relics += 1;
+    }
 
     showBanner(`${item.name}: ${item.text}`);
-    addLog(`Relic claimed: ${item.name}.`);
+    addLog(logText || `Relic claimed: ${item.name}.`);
     spawnParticles(item.x, item.y, item.color, 16, 3.4);
     gameState.shake = Math.max(gameState.shake, 6);
     updateUi();
+}
+
+function tryCollectItem(item, now) {
+    if (item.cost) {
+        if (gameState.player.gold < item.cost) {
+            if (now >= gameState.shopDenyUntil) {
+                showBanner(`Need ${item.cost} gold`);
+                gameState.shopDenyUntil = now + 700;
+            }
+            return false;
+        }
+        gameState.player.gold -= item.cost;
+        applyItem(item, `Bought ${item.name} for ${item.cost} gold.`);
+        return true;
+    }
+
+    if (item.type === "gold") {
+        awardGold(item.value, item.x, item.y, false);
+        return true;
+    }
+
+    applyItem(item);
+    return true;
 }
 
 function bindCanvasPointer() {
@@ -731,6 +891,17 @@ function createEnemyBullet(x, y, angle, speed, radius, color, damage) {
     };
 }
 
+function getEnemyGoldBounty(enemy) {
+    const values = {
+        crawler: 1,
+        gunner: 1,
+        skitter: 2,
+        brute: 3,
+        boss: 10 + gameState.floor
+    };
+    return (values[enemy.kind] || 1) + (enemy.elite ? 2 : 0);
+}
+
 function handleEnemyAttack(enemy, angleToPlayer, now, room) {
     if (now < enemy.nextShot) {
         return;
@@ -756,18 +927,57 @@ function handleEnemyAttack(enemy, angleToPlayer, now, room) {
     }
 
     if (enemy.kind === "boss") {
-        if (enemy.phase % 2 === 0) {
-            for (let index = 0; index < 8; index += 1) {
-                const ringAngle = (Math.PI * 2 * index) / 8 + enemy.phase * 0.15;
-                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, ringAngle, 3.2, 7, "#fb7185", 0.5));
+        if (enemy.bossId === "sentinel") {
+            if (enemy.phase % 2 === 0) {
+                for (let index = 0; index < 8; index += 1) {
+                    const ringAngle = (Math.PI * 2 * index) / 8 + enemy.phase * 0.15;
+                    room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, ringAngle, 3.2, 7, enemy.shotColor, 0.5));
+                }
+            } else {
+                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer - 0.16, 5.1, 7, "#f97316", 1));
+                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer, 5.5, 7, "#fda4af", 1));
+                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer + 0.16, 5.1, 7, "#f97316", 1));
             }
-        } else {
-            room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer - 0.16, 5.1, 7, "#f97316", 1));
-            room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer, 5.5, 7, "#fda4af", 1));
-            room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer + 0.16, 5.1, 7, "#f97316", 1));
+            enemy.nextShot = now + 1025;
+        } else if (enemy.bossId === "hydra") {
+            if (enemy.phase % 2 === 0) {
+                for (let index = -2; index <= 2; index += 1) {
+                    room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer + index * 0.16, 4.7, 6, enemy.shotColor, 0.7));
+                }
+            } else {
+                for (let index = 0; index < 10; index += 1) {
+                    const ringAngle = (Math.PI * 2 * index) / 10 + enemy.phase * 0.12;
+                    room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, ringAngle, 3.5, 6, "#67e8f9", 0.6));
+                }
+            }
+            enemy.nextShot = now + 900;
+        } else if (enemy.bossId === "matron") {
+            const rotation = enemy.phase * 0.22;
+            for (let index = 0; index < 4; index += 1) {
+                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, rotation + (Math.PI / 2) * index, 3.5, 6, enemy.shotColor, 0.65));
+            }
+            if (enemy.phase % 2 === 1) {
+                for (let index = 0; index < 4; index += 1) {
+                    room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, rotation + Math.PI / 4 + (Math.PI / 2) * index, 4.2, 5, "#84cc16", 0.65));
+                }
+            }
+            enemy.nextShot = now + 920;
+        } else if (enemy.bossId === "warden") {
+            for (let index = 0; index < 6; index += 1) {
+                const ringAngle = (Math.PI * 2 * index) / 6 + enemy.phase * 0.18;
+                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, ringAngle, 4.1, 6, enemy.shotColor, 0.7));
+            }
+            if (enemy.phase % 2 === 1) {
+                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer - 0.1, 5.6, 5, "#ffffff", 0.85));
+                room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer + 0.1, 5.6, 5, "#ddd6fe", 0.85));
+            }
+            if (enemy.phase % 3 === 2) {
+                enemy.dashAngle = angleToPlayer;
+                enemy.dashUntil = now + 260;
+            }
+            enemy.nextShot = now + 860;
         }
         enemy.phase += 1;
-        enemy.nextShot = now + 1050;
     }
 }
 
@@ -796,10 +1006,36 @@ function updateEnemy(enemy, player, room, delta, now) {
         moveX = direct.x * enemy.speed;
         moveY = direct.y * enemy.speed;
     } else if (enemy.kind === "boss") {
-        const wobbleX = Math.cos(now / 600) * 1.4;
-        const wobbleY = Math.sin(now / 900) * 1.1;
-        moveX = direct.x * enemy.speed * 0.35 + wobbleX;
-        moveY = direct.y * enemy.speed * 0.55 + wobbleY;
+        if (enemy.bossId === "sentinel") {
+            const wobbleX = Math.cos(now / 600) * 1.4;
+            const wobbleY = Math.sin(now / 900) * 1.1;
+            moveX = direct.x * enemy.speed * 0.35 + wobbleX;
+            moveY = direct.y * enemy.speed * 0.55 + wobbleY;
+        } else if (enemy.bossId === "hydra") {
+            if (enemy.x < CONFIG.wallPadding + enemy.radius + 18 || enemy.x > canvas.width - CONFIG.wallPadding - enemy.radius - 18) {
+                enemy.strafeDir *= -1;
+            }
+            moveX = enemy.strafeDir * enemy.speed * 1.3;
+            moveY = direct.y * enemy.speed * 0.22 + Math.sin(now / 420) * 0.45;
+            if (enemy.y > CONFIG.wallPadding + 140) {
+                moveY -= enemy.speed * 0.9;
+            }
+        } else if (enemy.bossId === "matron") {
+            const tangentX = -direct.y * enemy.orbitDir;
+            const tangentY = direct.x * enemy.orbitDir;
+            const pull = dist > 220 ? 0.7 : dist < 120 ? -0.45 : 0.1;
+            moveX = (direct.x * pull + tangentX * 0.8) * enemy.speed;
+            moveY = (direct.y * pull + tangentY * 0.8) * enemy.speed;
+        } else if (enemy.bossId === "warden") {
+            if (now < enemy.dashUntil) {
+                moveX = Math.cos(enemy.dashAngle) * enemy.speed * 4;
+                moveY = Math.sin(enemy.dashAngle) * enemy.speed * 4;
+            } else {
+                const desired = dist > 220 ? 0.85 : dist < 155 ? -0.55 : 0.08;
+                moveX = direct.x * enemy.speed * desired + Math.cos(now / 260) * 0.7;
+                moveY = direct.y * enemy.speed * desired + Math.sin(now / 330) * 0.7;
+            }
+        }
         handleEnemyAttack(enemy, Math.atan2(player.y - enemy.y, player.x - enemy.x), now, room);
     }
 
@@ -821,10 +1057,12 @@ function handleRoomClear(room) {
 
     if (room.type === "boss") {
         room.trapdoor = true;
+        awardGold(10 + gameState.floor * 2, ROOM_CENTER.x, ROOM_CENTER.y, false);
         dropItem(room, "rare", ROOM_CENTER.x, ROOM_CENTER.y - 72);
         addLog("The floor breaks open. Claim the relic and descend.");
     } else if (room.type === "combat" && !room.lootDropped) {
         if (room.elite) {
+            awardGold(5 + gameState.floor, ROOM_CENTER.x, ROOM_CENTER.y, false);
             dropItem(room, "rare", ROOM_CENTER.x, ROOM_CENTER.y);
             showBanner("Elite relic secured.");
         } else if (Math.random() < 0.55) {
@@ -859,7 +1097,7 @@ function damagePlayer(amount, angleFromEnemy) {
 
     if (player.hp <= 0) {
         gameState.active = false;
-        ui.finalFloor.textContent = `You reached floor ${gameState.floor} with ${player.relics} relics.`;
+        ui.finalFloor.textContent = `You reached floor ${gameState.floor} with ${player.relics} relics and ${player.gold} gold.`;
         ui.gameOver.classList.remove("hidden");
         addLog("The abyss closes in.");
     }
@@ -889,8 +1127,10 @@ function changeRoom(dx, dy, enterSide) {
         gameState.currentRoom.visited = true;
         if (gameState.currentRoom.type === "treasure") {
             addLog("You found a treasure room.");
+        } else if (gameState.currentRoom.type === "shop") {
+            addLog("Broker niche found. Walk into an offer to spend gold.");
         } else if (gameState.currentRoom.type === "boss") {
-            addLog("Boss room. Stay moving.");
+            addLog(`${gameState.theme.boss.name} stirs. Stay moving.`);
         } else if (gameState.currentRoom.elite) {
             addLog("Elite chamber. Expect heavier pressure, but a rare relic is guaranteed.");
         }
@@ -931,8 +1171,8 @@ function nextFloor() {
     gameState.player.x = ROOM_CENTER.x;
     gameState.player.y = ROOM_CENTER.y;
     generateFloor();
-    addLog(`Descending to floor ${gameState.floor}.`);
-    showBanner(`Floor ${gameState.floor}`);
+    addLog(`Descending to floor ${gameState.floor}: ${gameState.theme.name}.`);
+    showBanner(`Floor ${gameState.floor}: ${gameState.theme.name}`);
 }
 
 function update(delta, now) {
@@ -1048,8 +1288,10 @@ function update(delta, now) {
         }
 
         if (enemy.hp <= 0) {
-            spawnParticles(enemy.x, enemy.y, enemy.kind === "boss" ? "#fb7185" : "#f97316", enemy.kind === "boss" ? 24 : 12, 3.4);
+            const enemyBurstColor = enemy.kind === "boss" ? enemy.bossColor || "#fb7185" : "#f97316";
+            spawnParticles(enemy.x, enemy.y, enemyBurstColor, enemy.kind === "boss" ? 24 : 12, 3.4);
             spawnRing(enemy.x, enemy.y, enemy.elite ? "rgba(251, 191, 36, 0.85)" : "rgba(249, 115, 22, 0.8)", enemy.kind === "boss" ? 58 : 34, 18, 3, enemy.elite ? 0.12 : 0.06);
+            awardGold(getEnemyGoldBounty(enemy), enemy.x, enemy.y, true);
             room.enemies.splice(enemyIndex, 1);
             roomDirty = true;
         }
@@ -1063,9 +1305,10 @@ function update(delta, now) {
         const item = room.items[index];
         item.phase += 0.05 * delta;
         if (distance(player.x, player.y, item.x, item.y) < player.radius + item.radius + 4) {
-            applyItem(item);
-            room.items.splice(index, 1);
-            roomDirty = true;
+            if (tryCollectItem(item, now)) {
+                room.items.splice(index, 1);
+                roomDirty = true;
+            }
         }
     }
 
@@ -1093,6 +1336,97 @@ function drawGrid() {
         ctx.lineTo(canvas.width - CONFIG.wallPadding, y);
         ctx.stroke();
     }
+}
+
+function drawRoomDecor(room, now) {
+    const insetX = CONFIG.wallPadding;
+    const insetY = CONFIG.wallPadding;
+    const width = canvas.width - CONFIG.wallPadding * 2;
+    const height = canvas.height - CONFIG.wallPadding * 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(insetX, insetY, width, height);
+    ctx.clip();
+
+    if (gameState.theme.id === "ember") {
+        ctx.strokeStyle = "rgba(249, 115, 22, 0.12)";
+        ctx.lineWidth = 2;
+        for (let offset = -height; offset < width; offset += 40) {
+            ctx.beginPath();
+            ctx.moveTo(insetX + offset, insetY);
+            ctx.lineTo(insetX + offset + height * 0.8, insetY + height);
+            ctx.stroke();
+        }
+    } else if (gameState.theme.id === "tide") {
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.13)";
+        ctx.lineWidth = 2;
+        for (let row = 0; row < 6; row += 1) {
+            const baseY = insetY + 28 + row * 68;
+            ctx.beginPath();
+            for (let x = 0; x <= width; x += 12) {
+                const waveY = baseY + Math.sin((x + now * 0.08 + row * 20) * 0.04) * 7;
+                if (x === 0) {
+                    ctx.moveTo(insetX + x, waveY);
+                } else {
+                    ctx.lineTo(insetX + x, waveY);
+                }
+            }
+            ctx.stroke();
+        }
+    } else if (gameState.theme.id === "thorn") {
+        ctx.strokeStyle = "rgba(132, 204, 22, 0.14)";
+        ctx.lineWidth = 2;
+        for (let column = 0; column < 5; column += 1) {
+            const startX = insetX + 32 + column * 74;
+            ctx.beginPath();
+            ctx.moveTo(startX, insetY);
+            for (let y = 0; y <= height; y += 20) {
+                const swing = Math.sin((y + now * 0.06 + column * 30) * 0.06) * 12;
+                ctx.lineTo(startX + swing, insetY + y);
+            }
+            ctx.stroke();
+        }
+    } else if (gameState.theme.id === "astral") {
+        ctx.fillStyle = "rgba(196, 181, 253, 0.18)";
+        for (let row = 0; row < 5; row += 1) {
+            for (let column = 0; column < 4; column += 1) {
+                const x = insetX + 54 + column * 88 + Math.sin(now / 600 + row + column) * 4;
+                const y = insetY + 40 + row * 94;
+                ctx.beginPath();
+                ctx.arc(x, y, 2 + ((row + column) % 2), 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+
+    if (room.type === "treasure") {
+        ctx.fillStyle = "rgba(250, 204, 21, 0.08)";
+        ctx.fillRect(ROOM_CENTER.x - 72, insetY, 144, height);
+        ctx.fillRect(insetX, ROOM_CENTER.y - 72, width, 144);
+    } else if (room.type === "shop") {
+        const spots = [
+            [ROOM_CENTER.x - 108, ROOM_CENTER.y + 26],
+            [ROOM_CENTER.x, ROOM_CENTER.y - 52],
+            [ROOM_CENTER.x + 108, ROOM_CENTER.y + 26]
+        ];
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.32)";
+        ctx.fillStyle = "rgba(13, 148, 136, 0.08)";
+        for (const [x, y] of spots) {
+            ctx.beginPath();
+            ctx.arc(x, y + 22, 28, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+    } else if (room.type === "boss") {
+        ctx.strokeStyle = "rgba(248, 250, 252, 0.12)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ROOM_CENTER.x, ROOM_CENTER.y, 86 + Math.sin(now / 250) * 4, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    ctx.restore();
 }
 
 function drawWalls(room) {
@@ -1125,7 +1459,7 @@ function drawWalls(room) {
         ctx.stroke();
     }
 
-    const doorColor = room.cleared ? "#4ade80" : room.elite ? "#b45309" : "#475569";
+    const doorColor = room.cleared ? (room.type === "shop" ? "#2dd4bf" : "#4ade80") : room.elite ? "#b45309" : "#475569";
     ctx.fillStyle = doorColor;
     if (room.doors.top) {
         ctx.fillRect(canvas.width / 2 - 32, 0, 64, CONFIG.wallPadding);
@@ -1143,27 +1477,49 @@ function drawWalls(room) {
 
 function drawItem(item) {
     const bob = Math.sin(item.phase) * 4;
+    ctx.fillStyle = "rgba(9, 11, 18, 0.36)";
+    ctx.beginPath();
+    ctx.ellipse(item.x, item.y + 23 + bob, 24, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.save();
     ctx.translate(item.x, item.y + bob);
     ctx.rotate(item.phase * 0.4);
     ctx.fillStyle = item.color;
-    ctx.beginPath();
-    ctx.moveTo(0, -16);
-    ctx.lineTo(16, 0);
-    ctx.lineTo(0, 16);
-    ctx.lineTo(-16, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
-    ctx.stroke();
+    if (item.type === "gold") {
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(120, 53, 15, 0.65)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+        ctx.beginPath();
+        ctx.arc(-3, -4, 4, 0, Math.PI * 2);
+        ctx.fill();
+    } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(16, 0);
+        ctx.lineTo(0, 16);
+        ctx.lineTo(-16, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+        ctx.stroke();
+    }
     ctx.restore();
 
-    ctx.fillStyle = "rgba(9, 11, 18, 0.8)";
-    ctx.fillRect(item.x - 22, item.y + 18 + bob, 44, 14);
+    ctx.fillStyle = "rgba(9, 11, 18, 0.82)";
+    ctx.fillRect(item.x - 28, item.y + 18 + bob, 56, item.cost ? 24 : 14);
     ctx.fillStyle = "#f8fafc";
     ctx.font = "10px Courier New";
     ctx.textAlign = "center";
     ctx.fillText(item.label, item.x, item.y + 28 + bob);
+    if (item.cost) {
+        ctx.fillStyle = "#fde68a";
+        ctx.fillText(`${item.cost}G`, item.x, item.y + 38 + bob);
+    }
 }
 
 function drawEnemy(enemy) {
@@ -1218,13 +1574,47 @@ function drawEnemy(enemy) {
         }
         ctx.closePath();
         ctx.fill();
+    } else if (enemy.bossId === "hydra") {
+        ctx.fillStyle = enemy.bossColor;
+        ctx.beginPath();
+        ctx.moveTo(0, -enemy.radius);
+        ctx.lineTo(enemy.radius - 3, -6);
+        ctx.lineTo(enemy.radius - 12, enemy.radius - 4);
+        ctx.lineTo(0, enemy.radius - 10);
+        ctx.lineTo(-enemy.radius + 12, enemy.radius - 4);
+        ctx.lineTo(-enemy.radius + 3, -6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#082f49";
+        ctx.beginPath();
+        ctx.arc(0, -2, 7, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (enemy.bossId === "matron") {
+        ctx.fillStyle = enemy.bossColor;
+        for (let index = 0; index < 6; index += 1) {
+            const angle = (Math.PI * 2 * index) / 6;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(angle) * 10, Math.sin(angle) * 10, 10, 18, angle, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = "#365314";
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (enemy.bossId === "warden") {
+        ctx.rotate(enemy.phase * 0.18);
+        ctx.fillStyle = enemy.bossColor;
+        ctx.fillRect(-enemy.radius + 4, -enemy.radius + 4, (enemy.radius - 4) * 2, (enemy.radius - 4) * 2);
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-enemy.radius + 8, -enemy.radius + 8, (enemy.radius - 8) * 2, (enemy.radius - 8) * 2);
     } else {
-        ctx.fillStyle = "#be123c";
+        ctx.fillStyle = enemy.bossColor || "#be123c";
         ctx.beginPath();
         ctx.arc(0, 0, enemy.radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.lineWidth = 4;
-        ctx.strokeStyle = "#fb7185";
+        ctx.strokeStyle = enemy.shotColor || "#fb7185";
         ctx.beginPath();
         ctx.arc(0, 0, enemy.radius - 9, 0, Math.PI * 2);
         ctx.stroke();
@@ -1237,7 +1627,7 @@ function drawEnemy(enemy) {
     ctx.restore();
     ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
     ctx.fillRect(enemy.x - 22, enemy.y - enemy.radius - 13, 44, 6);
-    ctx.fillStyle = enemy.kind === "boss" ? "#fb7185" : "#4ade80";
+    ctx.fillStyle = enemy.kind === "boss" ? enemy.bossColor || "#fb7185" : "#4ade80";
     ctx.fillRect(enemy.x - 22, enemy.y - enemy.radius - 13, 44 * (enemy.hp / enemy.maxHp), 6);
 }
 
@@ -1294,19 +1684,21 @@ function draw(now) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.translate(shakeX, shakeY);
 
-    const roomTint = room.elite ? ROOM_TINTS.elite : ROOM_TINTS[room.type];
+    const themeTints = gameState.theme.roomTints || ROOM_TINTS;
+    const roomTint = room.elite ? themeTints.elite || ROOM_TINTS.elite : themeTints[room.type] || ROOM_TINTS[room.type];
     const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
     gradient.addColorStop(0, roomTint[0]);
     gradient.addColorStop(1, roomTint[1]);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "rgba(56, 189, 248, 0.05)";
+    ctx.fillStyle = gameState.theme.glow;
     ctx.fillRect(CONFIG.wallPadding, CONFIG.wallPadding, canvas.width - CONFIG.wallPadding * 2, canvas.height - CONFIG.wallPadding * 2);
     if (room.elite) {
         ctx.fillStyle = "rgba(251, 191, 36, 0.05)";
         ctx.fillRect(CONFIG.wallPadding, CONFIG.wallPadding, canvas.width - CONFIG.wallPadding * 2, canvas.height - CONFIG.wallPadding * 2);
     }
+    drawRoomDecor(room, now);
     drawGrid();
     drawWalls(room);
 
@@ -1402,8 +1794,9 @@ function frame(now) {
 function startGame() {
     bindInputs();
     generateFloor();
-    addLog("Enter the abyss. Clear rooms to unlock the doors.");
-    addLog("Use the floor map to route toward treasure, then cash in elite chambers for rare relics.");
+    addLog(`Enter the abyss through ${gameState.theme.name}.`);
+    addLog("Kills and treasure caches pay gold. Shop rooms begin on floor 2.");
+    addLog("Use the floor map to route toward treasure, shop, and elite rooms before the boss.");
     addLog("Mouse aim is live. Arrow keys still fire if you prefer keyboard-only.");
     window.requestAnimationFrame(frame);
 }

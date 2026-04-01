@@ -7,6 +7,7 @@
     --muted: #94a3b8;
     --accent-soft: #fcd34d;
     --elite: #fbbf24;
+    --shop: #2dd4bf;
 }
 
 * {
@@ -117,7 +118,7 @@ body {
 
 .stat-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0.55rem;
 }
 
@@ -139,6 +140,16 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+}
+
+.room-copy {
+    display: grid;
+    justify-items: end;
+}
+
+.room-theme {
+    color: #cbd5e1;
+    font-size: 0.78rem;
 }
 
 .run-overview {
@@ -198,6 +209,10 @@ body {
 
 .minimap-cell.is-treasure {
     background: rgba(74, 222, 128, 0.55);
+}
+
+.minimap-cell.is-shop {
+    background: rgba(45, 212, 191, 0.52);
 }
 
 .minimap-cell.is-boss {
@@ -418,5 +433,11 @@ button {
 
     .touch-row {
         gap: 0.65rem;
+    }
+}
+
+@media (max-width: 560px) and (min-width: 421px) {
+    .stat-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
