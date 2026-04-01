@@ -1,4 +1,4 @@
-"use strict";
+import { CONFIG, ITEM_POOL, ROOM_NAMES, ROOM_TINTS } from "./game-data.js";
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -11,6 +11,8 @@ const ui = {
     speed: document.getElementById("stat-spd"),
     relics: document.getElementById("stat-relics"),
     room: document.getElementById("room-label"),
+    objective: document.getElementById("objective-text"),
+    minimap: document.getElementById("minimap"),
     banner: document.getElementById("pickup-banner"),
     log: document.getElementById("log"),
     gameOver: document.getElementById("game-over"),
@@ -22,14 +24,6 @@ const ui = {
     aimThumb: document.getElementById("aim-thumb")
 };
 
-const CONFIG = {
-    tileSize: 48,
-    roomWidth: 9,
-    roomHeight: 13,
-    wallPadding: 48,
-    maxLogEntries: 6
-};
-
 canvas.width = CONFIG.roomWidth * CONFIG.tileSize;
 canvas.height = CONFIG.roomHeight * CONFIG.tileSize;
 
@@ -38,31 +32,7 @@ const ROOM_CENTER = {
     y: canvas.height / 2
 };
 
-const ROOM_NAMES = {
-    start: "Sanctuary",
-    combat: "Combat",
-    treasure: "Treasure",
-    boss: "Boss Lair"
-};
-
-const ROOM_TINTS = {
-    start: ["#102230", "#0a1017"],
-    combat: ["#17131f", "#090d13"],
-    treasure: ["#1d2315", "#0b110c"],
-    boss: ["#2a1219", "#0d0810"]
-};
-
-const ITEM_POOL = [
-    { id: "iron-slug", rarity: "common", minFloor: 1, weight: 3, name: "Iron Slug", label: "+DMG", color: "#f59e0b", text: "Damage up.", damage: 1.1 },
-    { id: "quick-wick", rarity: "common", minFloor: 1, weight: 3, name: "Quick Wick", label: "RUSH", color: "#f97316", text: "Faster attacks.", fireRate: -45 },
-    { id: "phantom-soles", rarity: "common", minFloor: 1, weight: 2, name: "Phantom Soles", label: "STEP", color: "#38bdf8", text: "Movement speed up.", speed: 0.45 },
-    { id: "heart-vessel", rarity: "common", minFloor: 1, weight: 2, name: "Heart Vessel", label: "HP", color: "#fb7185", text: "Max health up.", maxHp: 1, heal: 1 },
-    { id: "ember-resin", rarity: "common", minFloor: 2, weight: 2, name: "Ember Resin", label: "BURN", color: "#f97316", text: "Damage and attack speed up.", damage: 0.6, fireRate: -20 },
-    { id: "prism-core", rarity: "rare", minFloor: 2, weight: 2, name: "Prism Core", label: "PIERCE", color: "#22d3ee", text: "Shots pierce foes.", pierce: 1 },
-    { id: "twin-fang", rarity: "rare", minFloor: 2, weight: 2, name: "Twin Fang", label: "SPREAD", color: "#fda4af", text: "Adds side shots.", spreadPairs: 1, damage: 0.3 },
-    { id: "blood-charm", rarity: "rare", minFloor: 3, weight: 1, name: "Blood Charm", label: "MEND", color: "#ef4444", text: "Heal a little after each room.", clearHeal: 0.5 },
-    { id: "abyss-lens", rarity: "rare", minFloor: 3, weight: 1, name: "Abyss Lens", label: "FOCUS", color: "#a78bfa", text: "More damage, slightly slower feet.", damage: 1.7, speed: -0.25 }
-];
+const ELITE_HIGHLIGHT = "#fbbf24";
 
 function createPlayer() {
     return {
@@ -103,6 +73,7 @@ const gameState = {
     currentRoom: null,
     keys: {},
     particles: [],
+    rings: [],
     pointer: {
         inside: false,
         firing: false,
@@ -149,6 +120,58 @@ function weightedPick(entries) {
         }
     }
     return entries[entries.length - 1];
+}
+
+function getRoomName(room) {
+    if (room.type === "combat" && room.elite) {
+        return "Elite Chamber";
+    }
+    return ROOM_NAMES[room.type] || "Unknown";
+}
+
+function getRoomObjective(room) {
+    if (room.type === "start") {
+        return gameState.floor === 1
+            ? "Choose a door, clear rooms, and hunt the boss."
+            : "Use the map to route toward treasure or the boss.";
+    }
+
+    if (room.type === "treasure") {
+        return room.items.length ? "Claim the treasure relic before moving on." : "Treasure secured. Use the open doors to keep routing.";
+    }
+
+    if (room.type === "boss") {
+        if (!room.cleared) {
+            return "Boss room. Dodge the volleys and finish the heart.";
+        }
+        return room.items.length
+            ? "Claim the rare relic, then step into the trapdoor."
+            : "Step into the trapdoor to descend.";
+    }
+
+    if (!room.cleared) {
+        const enemyCount = room.enemies.length;
+        if (room.elite) {
+            return `Elite chamber: defeat ${enemyCount} empowered foe${enemyCount === 1 ? "" : "s"} for a rare relic.`;
+        }
+        return `Clear ${enemyCount} foe${enemyCount === 1 ? "" : "s"} to unlock the doors.`;
+    }
+
+    return room.items.length ? "Room clear. Grab the relic before you leave." : "Doors open. Push deeper into the floor.";
+}
+
+function spawnRing(x, y, color, maxRadius, life, lineWidth, fillAlpha = 0) {
+    gameState.rings.push({
+        x,
+        y,
+        color,
+        radius: 4,
+        maxRadius,
+        life,
+        maxLife: life,
+        lineWidth,
+        fillAlpha
+    });
 }
 
 function findSpawnPoint() {
@@ -209,6 +232,18 @@ function createEnemy(kind) {
     };
 }
 
+function empowerEnemy(enemy) {
+    enemy.elite = true;
+    enemy.hp *= 1.4;
+    enemy.maxHp *= 1.4;
+    enemy.speed *= 1.12;
+    enemy.contactDamage += 0.25;
+    if (Number.isFinite(enemy.nextShot)) {
+        enemy.nextShot -= 140;
+    }
+    return enemy;
+}
+
 function pickEnemyType() {
     const options = [
         { kind: "crawler", weight: 4 },
@@ -230,11 +265,18 @@ function populateCombatRoom(room) {
     }
 }
 
+function makeEliteRoom(room) {
+    room.elite = true;
+    room.enemies = room.enemies.map((enemy) => empowerEnemy(enemy));
+    room.enemies.push(empowerEnemy(createEnemy(pickEnemyType())));
+}
+
 function createRoom(x, y, type) {
     const room = {
         x,
         y,
         type,
+        elite: false,
         enemies: [],
         items: [],
         bullets: [],
@@ -341,6 +383,15 @@ function generateFloor() {
         }
     }
 
+    if (gameState.floor >= 3) {
+        const eliteCandidates = Object.values(gameState.map).filter(
+            (room) => room.type === "combat" && Math.abs(room.x) + Math.abs(room.y) >= 2
+        );
+        if (eliteCandidates.length) {
+            makeEliteRoom(eliteCandidates[rand(0, eliteCandidates.length - 1)]);
+        }
+    }
+
     gameState.currentRoom = gameState.map["0,0"];
     gameState.player.x = ROOM_CENTER.x;
     gameState.player.y = ROOM_CENTER.y;
@@ -364,6 +415,53 @@ function showBanner(message) {
     gameState.bannerTimer = 1600;
 }
 
+function renderMinimap() {
+    const rooms = Object.values(gameState.map);
+    if (!rooms.length) {
+        ui.minimap.replaceChildren();
+        return;
+    }
+
+    const xs = rooms.map((room) => room.x);
+    const ys = rooms.map((room) => room.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    ui.minimap.style.gridTemplateColumns = `repeat(${maxX - minX + 1}, 0.8rem)`;
+    ui.minimap.replaceChildren();
+
+    for (let y = minY; y <= maxY; y += 1) {
+        for (let x = minX; x <= maxX; x += 1) {
+            const room = gameState.map[`${x},${y}`];
+            const cell = document.createElement("div");
+            cell.className = "minimap-cell";
+
+            if (!room) {
+                cell.style.visibility = "hidden";
+                ui.minimap.appendChild(cell);
+                continue;
+            }
+
+            cell.classList.add(`is-${room.type}`);
+            if (room.elite) {
+                cell.classList.add("is-elite");
+            }
+            if (room === gameState.currentRoom) {
+                cell.classList.add("is-current");
+            }
+            if (room.cleared && room.type === "combat") {
+                cell.style.background = "rgba(74, 222, 128, 0.38)";
+            }
+            if (!room.visited && room !== gameState.currentRoom) {
+                cell.style.opacity = "0.55";
+            }
+            cell.title = getRoomName(room);
+            ui.minimap.appendChild(cell);
+        }
+    }
+}
+
 function updateUi() {
     const player = gameState.player;
     const hpPercent = clamp(player.hp / player.maxHp, 0, 1) * 100;
@@ -373,7 +471,9 @@ function updateUi() {
     ui.damage.textContent = player.damage.toFixed(1);
     ui.speed.textContent = player.speed.toFixed(2);
     ui.relics.textContent = String(player.relics);
-    ui.room.textContent = ROOM_NAMES[gameState.currentRoom.type] || "Unknown";
+    ui.room.textContent = getRoomName(gameState.currentRoom);
+    ui.objective.textContent = getRoomObjective(gameState.currentRoom);
+    renderMinimap();
 }
 
 function applyItem(item) {
@@ -615,6 +715,7 @@ function firePlayerShot(direction, now) {
 
     player.lastFire = now;
     spawnParticles(player.x + direction.x * 18, player.y + direction.y * 18, "#f59e0b", 4, 1.7);
+    spawnRing(player.x + direction.x * 14, player.y + direction.y * 14, "rgba(245, 158, 11, 0.7)", 20, 10, 2);
 }
 
 function createEnemyBullet(x, y, angle, speed, radius, color, damage) {
@@ -635,17 +736,22 @@ function handleEnemyAttack(enemy, angleToPlayer, now, room) {
         return;
     }
 
+    const speedBonus = enemy.elite ? 0.35 : 0;
+    const damageBonus = enemy.elite ? 0.25 : 0;
+    const shotColor = enemy.elite ? ELITE_HIGHLIGHT : enemy.kind === "skitter" ? "#c084fc" : "#fb7185";
+    spawnRing(enemy.x, enemy.y, shotColor, enemy.elite ? 34 : 24, 14, enemy.elite ? 3 : 2, enemy.elite ? 0.12 : 0.06);
+
     if (enemy.kind === "gunner") {
-        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer, 4.6, 6, "#fb7185", 0.5));
-        enemy.nextShot = now + 1350;
+        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer, 4.6 + speedBonus, 6, enemy.elite ? "#fdba74" : "#fb7185", 0.5 + damageBonus));
+        enemy.nextShot = now + (enemy.elite ? 1175 : 1350);
         return;
     }
 
     if (enemy.kind === "skitter") {
-        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer - 0.18, 4.2, 5, "#c084fc", 0.5));
-        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer, 4.6, 5, "#d8b4fe", 0.5));
-        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer + 0.18, 4.2, 5, "#c084fc", 0.5));
-        enemy.nextShot = now + 1650;
+        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer - 0.18, 4.2 + speedBonus, 5, enemy.elite ? "#fcd34d" : "#c084fc", 0.5 + damageBonus));
+        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer, 4.6 + speedBonus, 5, enemy.elite ? "#fde68a" : "#d8b4fe", 0.5 + damageBonus));
+        room.enemyBullets.push(createEnemyBullet(enemy.x, enemy.y, angleToPlayer + 0.18, 4.2 + speedBonus, 5, enemy.elite ? "#fcd34d" : "#c084fc", 0.5 + damageBonus));
+        enemy.nextShot = now + (enemy.elite ? 1450 : 1650);
         return;
     }
 
@@ -708,8 +814,9 @@ function updateEnemy(enemy, player, room, delta, now) {
 
 function handleRoomClear(room) {
     room.cleared = true;
-    addLog("Room cleared. Doors unlocked.");
+    addLog(room.elite ? "Elite chamber cleared. Rare relic secured." : "Room cleared. Doors unlocked.");
     spawnParticles(ROOM_CENTER.x, ROOM_CENTER.y, "#4ade80", 18, 3);
+    spawnRing(ROOM_CENTER.x, ROOM_CENTER.y, room.elite ? "rgba(251, 191, 36, 0.85)" : "rgba(74, 222, 128, 0.8)", room.elite ? 86 : 72, 24, 4, 0.08);
     gameState.shake = Math.max(gameState.shake, 8);
 
     if (room.type === "boss") {
@@ -717,7 +824,10 @@ function handleRoomClear(room) {
         dropItem(room, "rare", ROOM_CENTER.x, ROOM_CENTER.y - 72);
         addLog("The floor breaks open. Claim the relic and descend.");
     } else if (room.type === "combat" && !room.lootDropped) {
-        if (Math.random() < 0.55) {
+        if (room.elite) {
+            dropItem(room, "rare", ROOM_CENTER.x, ROOM_CENTER.y);
+            showBanner("Elite relic secured.");
+        } else if (Math.random() < 0.55) {
             dropItem(room, Math.random() < 0.2 && gameState.floor >= 2 ? "rare" : "common", ROOM_CENTER.x, ROOM_CENTER.y);
             addLog("A relic spills from the dust.");
         } else if (gameState.player.clearHeal > 0) {
@@ -744,6 +854,7 @@ function damagePlayer(amount, angleFromEnemy) {
     player.y = clamp(player.y + Math.sin(angleFromEnemy) * 14, CONFIG.wallPadding + player.radius, canvas.height - CONFIG.wallPadding - player.radius);
     gameState.shake = Math.max(gameState.shake, 10);
     spawnParticles(player.x, player.y, "#fb7185", 12, 2.8);
+    spawnRing(player.x, player.y, "rgba(251, 113, 133, 0.75)", 38, 16, 3, 0.12);
     updateUi();
 
     if (player.hp <= 0) {
@@ -780,9 +891,12 @@ function changeRoom(dx, dy, enterSide) {
             addLog("You found a treasure room.");
         } else if (gameState.currentRoom.type === "boss") {
             addLog("Boss room. Stay moving.");
+        } else if (gameState.currentRoom.elite) {
+            addLog("Elite chamber. Expect heavier pressure, but a rare relic is guaranteed.");
         }
     }
 
+    showBanner(`${getRoomName(gameState.currentRoom)} entered.`);
     updateUi();
 }
 
@@ -818,6 +932,7 @@ function nextFloor() {
     gameState.player.y = ROOM_CENTER.y;
     generateFloor();
     addLog(`Descending to floor ${gameState.floor}.`);
+    showBanner(`Floor ${gameState.floor}`);
 }
 
 function update(delta, now) {
@@ -840,6 +955,15 @@ function update(delta, now) {
         }
     }
 
+    for (let index = gameState.rings.length - 1; index >= 0; index -= 1) {
+        const ring = gameState.rings[index];
+        ring.life -= delta;
+        ring.radius = ring.maxRadius * (1 - ring.life / ring.maxLife);
+        if (ring.life <= 0) {
+            gameState.rings.splice(index, 1);
+        }
+    }
+
     gameState.shake = Math.max(0, gameState.shake - 0.35 * delta);
 
     if (!gameState.active) {
@@ -848,6 +972,7 @@ function update(delta, now) {
 
     const player = gameState.player;
     let room = gameState.currentRoom;
+    let roomDirty = false;
     const move = getMoveVector();
     player.x += move.x * player.speed * delta;
     player.y += move.y * player.speed * delta;
@@ -912,6 +1037,7 @@ function update(delta, now) {
                 enemy.hp -= bullet.damage;
                 enemy.flash = 1;
                 spawnParticles(bullet.x, bullet.y, bullet.color, 6, 2.2);
+                spawnRing(bullet.x, bullet.y, "rgba(255, 255, 255, 0.55)", 18, 10, 2);
                 if (bullet.pierce > 0) {
                     bullet.pierce -= 1;
                 } else {
@@ -923,7 +1049,9 @@ function update(delta, now) {
 
         if (enemy.hp <= 0) {
             spawnParticles(enemy.x, enemy.y, enemy.kind === "boss" ? "#fb7185" : "#f97316", enemy.kind === "boss" ? 24 : 12, 3.4);
+            spawnRing(enemy.x, enemy.y, enemy.elite ? "rgba(251, 191, 36, 0.85)" : "rgba(249, 115, 22, 0.8)", enemy.kind === "boss" ? 58 : 34, 18, 3, enemy.elite ? 0.12 : 0.06);
             room.enemies.splice(enemyIndex, 1);
+            roomDirty = true;
         }
     }
 
@@ -937,11 +1065,16 @@ function update(delta, now) {
         if (distance(player.x, player.y, item.x, item.y) < player.radius + item.radius + 4) {
             applyItem(item);
             room.items.splice(index, 1);
+            roomDirty = true;
         }
     }
 
     if (room.trapdoor && distance(player.x, player.y, ROOM_CENTER.x, ROOM_CENTER.y) < 22) {
         nextFloor();
+    }
+
+    if (roomDirty) {
+        updateUi();
     }
 }
 
@@ -992,7 +1125,7 @@ function drawWalls(room) {
         ctx.stroke();
     }
 
-    const doorColor = room.cleared ? "#4ade80" : "#475569";
+    const doorColor = room.cleared ? "#4ade80" : room.elite ? "#b45309" : "#475569";
     ctx.fillStyle = doorColor;
     if (room.doors.top) {
         ctx.fillRect(canvas.width / 2 - 32, 0, 64, CONFIG.wallPadding);
@@ -1037,6 +1170,14 @@ function drawEnemy(enemy) {
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
     ctx.globalAlpha = enemy.flash > 0 ? 0.7 : 1;
+
+    if (enemy.elite) {
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.95)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, enemy.radius + 6, 0, Math.PI * 2);
+        ctx.stroke();
+    }
 
     if (enemy.kind === "crawler") {
         ctx.fillStyle = "#fb7185";
@@ -1153,14 +1294,19 @@ function draw(now) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.translate(shakeX, shakeY);
 
+    const roomTint = room.elite ? ROOM_TINTS.elite : ROOM_TINTS[room.type];
     const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    gradient.addColorStop(0, ROOM_TINTS[room.type][0]);
-    gradient.addColorStop(1, ROOM_TINTS[room.type][1]);
+    gradient.addColorStop(0, roomTint[0]);
+    gradient.addColorStop(1, roomTint[1]);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.fillStyle = "rgba(56, 189, 248, 0.05)";
     ctx.fillRect(CONFIG.wallPadding, CONFIG.wallPadding, canvas.width - CONFIG.wallPadding * 2, canvas.height - CONFIG.wallPadding * 2);
+    if (room.elite) {
+        ctx.fillStyle = "rgba(251, 191, 36, 0.05)";
+        ctx.fillRect(CONFIG.wallPadding, CONFIG.wallPadding, canvas.width - CONFIG.wallPadding * 2, canvas.height - CONFIG.wallPadding * 2);
+    }
     drawGrid();
     drawWalls(room);
 
@@ -1168,11 +1314,32 @@ function draw(now) {
         drawTrapdoor(now);
     }
 
+    for (const ring of gameState.rings) {
+        ctx.globalAlpha = clamp(ring.life / ring.maxLife, 0, 1);
+        ctx.strokeStyle = ring.color;
+        ctx.lineWidth = ring.lineWidth;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        if (ring.fillAlpha > 0) {
+            ctx.globalAlpha *= ring.fillAlpha;
+            ctx.fillStyle = ring.color;
+            ctx.fill();
+        }
+    }
+    ctx.globalAlpha = 1;
+
     for (const item of room.items) {
         drawItem(item);
     }
 
     for (const bullet of room.bullets) {
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = bullet.color;
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, bullet.radius + 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.fillStyle = bullet.color;
         ctx.beginPath();
         ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
@@ -1180,6 +1347,12 @@ function draw(now) {
     }
 
     for (const bullet of room.enemyBullets) {
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = bullet.color;
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, bullet.radius + 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.fillStyle = bullet.color;
         ctx.beginPath();
         ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
@@ -1230,6 +1403,7 @@ function startGame() {
     bindInputs();
     generateFloor();
     addLog("Enter the abyss. Clear rooms to unlock the doors.");
+    addLog("Use the floor map to route toward treasure, then cash in elite chambers for rare relics.");
     addLog("Mouse aim is live. Arrow keys still fire if you prefer keyboard-only.");
     window.requestAnimationFrame(frame);
 }

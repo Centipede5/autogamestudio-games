@@ -6,6 +6,7 @@
     --text: #e2e8f0;
     --muted: #94a3b8;
     --accent-soft: #fcd34d;
+    --elite: #fbbf24;
 }
 
 * {
@@ -138,6 +139,78 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+}
+
+.run-overview {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 0.55rem;
+}
+
+.overview-card {
+    display: grid;
+    gap: 0.35rem;
+    background: rgba(8, 13, 20, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 14px;
+    padding: 0.7rem 0.75rem;
+}
+
+.overview-card strong {
+    font-size: 0.95rem;
+    line-height: 1.35;
+}
+
+.overview-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    align-items: baseline;
+}
+
+.map-legend {
+    color: #cbd5e1;
+    font-size: 0.68rem;
+}
+
+.minimap {
+    display: grid;
+    grid-auto-rows: 0.8rem;
+    gap: 0.18rem;
+    justify-content: start;
+}
+
+.minimap-cell {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 0.28rem;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(71, 85, 105, 0.24);
+}
+
+.minimap-cell.is-start {
+    background: rgba(56, 189, 248, 0.45);
+}
+
+.minimap-cell.is-combat {
+    background: rgba(148, 163, 184, 0.32);
+}
+
+.minimap-cell.is-treasure {
+    background: rgba(74, 222, 128, 0.55);
+}
+
+.minimap-cell.is-boss {
+    background: rgba(251, 113, 133, 0.6);
+}
+
+.minimap-cell.is-elite {
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.6) inset;
+}
+
+.minimap-cell.is-current {
+    outline: 2px solid #f8fafc;
+    outline-offset: 1px;
 }
 
 .canvas-shell {
@@ -337,6 +410,10 @@ button {
 
     .stat-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .run-overview {
+        grid-template-columns: 1fr;
     }
 
     .touch-row {

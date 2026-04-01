@@ -30,6 +30,19 @@
                 <span class="panel-label">Room</span>
                 <strong id="room-label">Sanctuary</strong>
             </div>
+            <div class="run-overview">
+                <div class="overview-card">
+                    <span class="panel-label">Objective</span>
+                    <strong id="objective-text">Choose a door and clear the floor.</strong>
+                </div>
+                <div class="overview-card">
+                    <div class="overview-header">
+                        <span class="panel-label">Floor Map</span>
+                        <span class="map-legend">Boss red, elite gold</span>
+                    </div>
+                    <div id="minimap" class="minimap" aria-label="Floor map"></div>
+                </div>
+            </div>
         </section>
 
         <section class="game-panel">
@@ -50,6 +63,7 @@
                 <p><strong>Desktop:</strong> <code>WASD</code> to move, hold the mouse on the arena to aim and fire. Arrow keys also fire.</p>
                 <p><strong>Touch:</strong> drag the left pad to move and the right pad to aim and fire.</p>
                 <p><strong>Goal:</strong> clear each room to unlock doors, chase treasure rooms, and step into the trapdoor after the boss falls.</p>
+                <p><strong>Routing:</strong> watch the floor map for treasure rooms and elite chambers with guaranteed rare relics.</p>
             </div>
             <div class="touch-row">
                 <div class="touch-pad" id="move-pad">
@@ -68,12 +82,12 @@
         <section class="log-panel" aria-label="Run feed">
             <div class="log-header">
                 <span class="panel-label">Run Feed</span>
-                <span class="log-hint">Treasure rooms start appearing on floor 2.</span>
+                <span class="log-hint">Treasure rooms start on floor 2. Elite chambers start on floor 3.</span>
             </div>
             <div id="log" class="log"></div>
         </section>
     </main>
 
-    <script src="scripts/main.js" defer></script>
+    <script type="module" src="scripts/main.js"></script>
 </body>
 </html>
