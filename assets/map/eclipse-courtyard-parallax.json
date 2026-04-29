@@ -1,0 +1,55 @@
+{
+    "name": "eclipse-courtyard-parallax",
+    "source": "Codex built-in image generation",
+    "world": {
+        "width": 1680,
+        "height": 720,
+        "floorY": 620
+    },
+    "viewport": {
+        "width": 1280,
+        "height": 720
+    },
+    "layers": [
+        {
+            "id": "sky",
+            "path": "assets/map/eclipse-courtyard-sky.png",
+            "parallax": 0.16
+        },
+        {
+            "id": "back",
+            "path": "assets/map/eclipse-courtyard-back.png",
+            "parallax": 0.32
+        },
+        {
+            "id": "mid",
+            "path": "assets/map/eclipse-courtyard-mid.png",
+            "parallax": 0.58
+        },
+        {
+            "id": "floor",
+            "path": "assets/map/eclipse-courtyard-floor.png",
+            "parallax": 1
+        },
+        {
+            "id": "front",
+            "path": "assets/map/eclipse-courtyard-front.png",
+            "parallax": 1
+        }
+    ],
+    "walkBounds": {
+        "minX": 24,
+        "maxX": 1656,
+        "floorY": 620
+    },
+    "spawns": {
+        "player": {
+            "x": 300,
+            "y": 470
+        },
+        "enemy": {
+            "x": 1260,
+            "y": 470
+        }
+    }
+}

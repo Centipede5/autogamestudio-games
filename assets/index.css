@@ -1,13 +1,13 @@
 :root {
     --bg: #06070d;
-    --panel: rgba(13, 18, 33, 0.78);
-    --panel-strong: rgba(11, 16, 29, 0.92);
-    --line: rgba(255, 255, 255, 0.12);
+    --panel: rgba(8, 12, 22, 0.7);
+    --panel-strong: rgba(8, 12, 21, 0.94);
+    --line: rgba(255, 255, 255, 0.16);
     --gold: #f4bf56;
     --cyan: #78e6ff;
     --text: #f1f2f7;
     --muted: #9da5bf;
-    --shadow: 0 22px 70px rgba(0, 0, 0, 0.45);
+    --shadow: 0 22px 70px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -26,10 +26,10 @@ body {
     min-height: 100vh;
     overflow: hidden;
     background:
-        radial-gradient(circle at top, rgba(74, 92, 140, 0.28), transparent 35%),
-        radial-gradient(circle at 20% 20%, rgba(120, 230, 255, 0.1), transparent 24%),
-        radial-gradient(circle at 80% 10%, rgba(255, 109, 122, 0.12), transparent 28%),
-        linear-gradient(180deg, #11172b 0%, #090b11 46%, #05060b 100%);
+        radial-gradient(circle at 50% 0%, rgba(244, 191, 86, 0.14), transparent 26%),
+        radial-gradient(circle at 12% 22%, rgba(120, 230, 255, 0.12), transparent 22%),
+        radial-gradient(circle at 88% 16%, rgba(255, 109, 122, 0.13), transparent 24%),
+        linear-gradient(180deg, #101527 0%, #080a12 48%, #030408 100%);
     color: var(--text);
     font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
@@ -78,33 +78,54 @@ canvas {
 #game-shell {
     width: min(980px, 100%);
     position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
 #game-frame {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: 28px;
+    border-radius: 8px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: var(--shadow);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+        0 0 0 1px rgba(244, 191, 86, 0.1),
+        var(--shadow);
     background: #04060c;
+}
+
+#game-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.04),
+        inset 0 0 80px rgba(0, 0, 0, 0.48);
 }
 
 #game-canvas {
     display: block;
     width: 100%;
     height: 100%;
+    position: relative;
+    z-index: 0;
 }
 
 #hud {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-content: start;
-    gap: 18px;
-    padding: 20px;
+    gap: 12px;
+    padding: 12px;
     pointer-events: none;
 }
 
@@ -113,16 +134,17 @@ canvas {
 #stage-banner {
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 18px;
+    border-radius: 8px;
     backdrop-filter: blur(12px);
 }
 
 .fighter-panel {
-    padding: 16px 16px 14px;
+    padding: 10px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 7px;
     min-width: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .fighter-panel.enemy {
@@ -153,16 +175,16 @@ canvas {
 }
 
 .fighter-name {
-    font-size: 18px;
+    font-size: 16px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .bar-track {
     position: relative;
-    height: 18px;
+    height: 14px;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: 6px;
     background: rgba(255, 255, 255, 0.08);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
@@ -176,20 +198,24 @@ canvas {
 }
 
 .bar-fill.health {
-    background: linear-gradient(90deg, #ff6d7a 0%, #ff8a48 100%);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.3), transparent 46%),
+        linear-gradient(90deg, #ff5f6f 0%, #ff8a48 100%);
 }
 
 .bar-fill.focus {
-    background: linear-gradient(90deg, #5ee7ff 0%, #b4f4ff 100%);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 44%),
+        linear-gradient(90deg, #52dfff 0%, #b4f4ff 100%);
 }
 
 .meter-row + .bar-track {
-    height: 12px;
+    height: 8px;
 }
 
 .center-panel {
-    min-width: 176px;
-    padding: 14px 18px;
+    min-width: 142px;
+    padding: 10px 12px;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -205,8 +231,8 @@ canvas {
 }
 
 #timer {
-    width: 78px;
-    height: 78px;
+    width: 58px;
+    height: 58px;
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -214,15 +240,17 @@ canvas {
         radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.14), transparent 28%),
         linear-gradient(180deg, rgba(16, 24, 44, 0.94), rgba(7, 10, 18, 0.94));
     border: 2px solid rgba(244, 191, 86, 0.4);
-    box-shadow: 0 0 0 6px rgba(244, 191, 86, 0.08);
-    font-size: 30px;
+    box-shadow:
+        0 0 0 6px rgba(244, 191, 86, 0.08),
+        inset 0 0 26px rgba(244, 191, 86, 0.12);
+    font-size: 24px;
     font-weight: 800;
     color: var(--gold);
 }
 
 #modifier-chip {
     padding: 8px 12px;
-    border-radius: 999px;
+    border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(255, 255, 255, 0.05);
     color: var(--text);
@@ -232,21 +260,17 @@ canvas {
 }
 
 #stage-banner {
-    position: absolute;
-    left: 20px;
-    right: 20px;
-    bottom: 18px;
-    padding: 14px 16px;
+    position: static;
+    padding: 10px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 18px;
-    pointer-events: none;
 }
 
 #stage-name {
     font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
-    font-size: clamp(24px, 4vw, 34px);
+    font-size: clamp(20px, 3vw, 28px);
     letter-spacing: 0.07em;
     color: var(--gold);
 }
@@ -267,19 +291,20 @@ canvas {
 
 #stage-description {
     color: var(--muted);
-    font-size: 14px;
+    font-size: 12px;
     line-height: 1.4;
 }
 
 #message-box {
     position: absolute;
+    z-index: 3;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%) scale(0.92);
     min-width: 220px;
     padding: 14px 22px;
     text-align: center;
-    border-radius: 999px;
+    border-radius: 8px;
     background: rgba(10, 14, 22, 0.88);
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: var(--shadow);
@@ -315,8 +340,10 @@ canvas {
 
 .overlay-card {
     width: min(560px, 100%);
+    max-height: calc(100% - 24px);
+    overflow: auto;
     padding: clamp(24px, 4vw, 38px);
-    border-radius: 28px;
+    border-radius: 8px;
     background: var(--panel-strong);
     border: 1px solid var(--line);
     box-shadow: var(--shadow);
@@ -348,13 +375,13 @@ h2 {
 }
 
 h1 {
-    font-size: clamp(48px, 10vw, 82px);
+    font-size: clamp(42px, 8vw, 70px);
     line-height: 0.95;
     color: var(--gold);
 }
 
 h2 {
-    font-size: clamp(42px, 8vw, 72px);
+    font-size: clamp(38px, 7vw, 64px);
     line-height: 0.96;
     color: var(--gold);
 }
@@ -374,7 +401,7 @@ h2 {
 
 .control-card {
     padding: 14px;
-    border-radius: 18px;
+    border-radius: 8px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.06);
 }
@@ -399,7 +426,7 @@ h2 {
     min-width: 210px;
     padding: 14px 22px;
     border: 0;
-    border-radius: 999px;
+    border-radius: 8px;
     font-weight: 800;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -443,7 +470,7 @@ h2 {
     width: 72px;
     height: 72px;
     border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 24px;
+    border-radius: 8px;
     background: linear-gradient(180deg, rgba(21, 32, 56, 0.92), rgba(7, 11, 20, 0.92));
     color: var(--text);
     display: flex;
@@ -499,49 +526,71 @@ h2 {
     }
 
     #app-shell {
-        padding-bottom: 136px;
+        justify-content: flex-start;
+        padding-top: 10px;
+        padding-bottom: 116px;
+        gap: 8px;
     }
 
     .masthead {
-        flex-direction: column;
-        align-items: flex-start;
+        flex-direction: row;
+        align-items: center;
         font-size: 12px;
     }
 
     .masthead-note {
-        text-align: left;
+        max-width: 210px;
+        text-align: right;
+        line-height: 1.35;
+    }
+
+    #game-frame {
+        width: min(100%, max(280px, calc((100dvh - 186px) * 16 / 9)));
+        min-width: 0;
+        aspect-ratio: 16 / 9;
+        align-self: center;
     }
 
     #hud {
-        grid-template-columns: 1fr;
-        gap: 10px;
-        padding: 14px;
+        grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr);
+        gap: 6px;
+        padding: 6px;
     }
 
     .fighter-panel.enemy,
     .fighter-panel {
         align-items: stretch;
+        padding: 6px 7px;
+        gap: 4px;
+        background: rgba(8, 12, 22, 0.56);
     }
 
     .center-panel {
+        position: static;
         min-width: 0;
-        flex-direction: row;
-        justify-content: space-between;
+        transform: none;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        backdrop-filter: none;
     }
 
     #timer {
-        width: 64px;
-        height: 64px;
-        font-size: 24px;
+        width: 42px;
+        height: 42px;
+        font-size: 18px;
+        box-shadow:
+            0 0 0 3px rgba(244, 191, 86, 0.08),
+            inset 0 0 16px rgba(244, 191, 86, 0.12);
+    }
+
+    #stage-progress,
+    #modifier-chip {
+        display: none;
     }
 
     #stage-banner {
-        left: 14px;
-        right: 14px;
-        bottom: 12px;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
+        display: none;
     }
 
     .control-grid {
@@ -550,16 +599,71 @@ h2 {
 }
 
 @media (max-width: 640px) {
-    .mobile-btn {
-        width: 64px;
-        height: 64px;
-        border-radius: 20px;
+    .masthead-title {
+        font-size: 24px;
+    }
+
+    .masthead-note {
+        font-size: 10px;
+        max-width: 180px;
+    }
+
+    #hud {
+        font-size: 12px;
+    }
+
+    .fighter-name {
         font-size: 14px;
+    }
+
+    .label-row {
+        min-height: 17px;
+    }
+
+    .panel-kicker,
+    .meter-label {
+        display: none;
+    }
+
+    .meter-row {
+        justify-content: flex-end;
+        min-height: 12px;
+        margin-top: -2px;
+    }
+
+    .meter-value {
+        font-size: 10px;
+        line-height: 1;
+        color: var(--cyan);
+    }
+
+    .bar-track {
+        height: 10px;
+    }
+
+    .meter-row + .bar-track {
+        height: 5px;
+    }
+
+    .mobile-btn {
+        width: 56px;
+        height: 62px;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+
+    #mobile-controls {
+        bottom: 8px;
+        gap: 8px;
+    }
+
+    .control-cluster {
+        gap: 6px;
     }
 
     #app-shell {
         padding-inline: 8px;
-        padding-bottom: 122px;
+        padding-bottom: 96px;
     }
 
     .overlay-card {
@@ -570,5 +674,13 @@ h2 {
     .control-body,
     #stage-description {
         font-size: 13px;
+    }
+
+    #stage-name {
+        font-size: 22px;
+    }
+
+    #stage-description {
+        display: none;
     }
 }

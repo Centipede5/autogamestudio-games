@@ -1,0 +1,160 @@
+{
+  "target": "player",
+  "mode": "attack",
+  "prompt": "Dedicated cyan moon duelist quick cut light attack sheet with clear slash arc.",
+  "role": "",
+  "input": "assets\\generated\\raw\\player-light-attack-sheet.png",
+  "threshold": 100,
+  "edge_threshold": 150,
+  "duration": 70,
+  "rows": 1,
+  "cols": 4,
+  "cell_size": 128,
+  "fit_scale": 0.86,
+  "trim_border": 4,
+  "edge_clean_depth": 3,
+  "align": "feet",
+  "shared_scale": true,
+  "component_mode": "all",
+  "component_padding": 0,
+  "min_component_area": 1,
+  "edge_touch_margin": 3,
+  "frame_labels": [
+    "light-1",
+    "light-2",
+    "light-3",
+    "light-4"
+  ],
+  "frames": [
+    {
+      "grid": [
+        0,
+        0
+      ],
+      "source_box": [
+        0,
+        0,
+        543,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 1,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        56,
+        127,
+        418,
+        564
+      ],
+      "edge_touch": false,
+      "output_size": [
+        75,
+        91
+      ],
+      "paste_position": [
+        26,
+        29
+      ]
+    },
+    {
+      "grid": [
+        0,
+        1
+      ],
+      "source_box": [
+        543,
+        0,
+        1086,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 4,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        41,
+        208,
+        535,
+        564
+      ],
+      "edge_touch": false,
+      "output_size": [
+        103,
+        74
+      ],
+      "paste_position": [
+        12,
+        46
+      ]
+    },
+    {
+      "grid": [
+        0,
+        2
+      ],
+      "source_box": [
+        1086,
+        0,
+        1629,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 19,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        0,
+        185,
+        526,
+        564
+      ],
+      "edge_touch": true,
+      "output_size": [
+        110,
+        79
+      ],
+      "paste_position": [
+        9,
+        41
+      ]
+    },
+    {
+      "grid": [
+        0,
+        3
+      ],
+      "source_box": [
+        1629,
+        0,
+        2172,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 1,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        70,
+        211,
+        406,
+        564
+      ],
+      "edge_touch": false,
+      "output_size": [
+        70,
+        73
+      ],
+      "paste_position": [
+        29,
+        47
+      ]
+    }
+  ],
+  "edge_touch_frames": [
+    [
+      0,
+      2
+    ]
+  ]
+}

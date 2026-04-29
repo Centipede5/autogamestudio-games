@@ -1,7 +1,10 @@
 # Iteration Plan
 
-- Split the single-file game into `index.html`, `assets/index.css`, and `scripts/main.js` to make the next changes maintainable.
-- Rework the presentation with a stronger arena style, cleaner HUD, and readable mobile controls.
-- Deepen combat with light/heavy attacks, hit reactions, particles, camera shake, and better round messaging.
-- Expand progression with more shadow rivals, distinct fight modifiers, and a visible power meter so later rounds feel meaningfully different.
-- Validate that the game still launches from the root `index.html` and uses only relative asset paths.
+- Keep the current split-file structure and root `index.html` intact.
+- Use generated bitmap art for the duelists and arena while preserving relative paths.
+- Expand the generated sprite set with more player animation states, distinct rival sheets, and combat FX.
+- Process all new sprite sheets through the sprite utility into transparent frame assets.
+- Upgrade only presentation: generated stage backdrop, stronger lighting, and clearer floor depth.
+- Improve fighter visuals with generated silhouettes plus readable weapon arcs, shadows, and animated hit/block/burst effects.
+- Polish HUD and overlay styling for small portrait play without changing combat rules.
+- Validate the game still launches with relative asset paths and no JavaScript syntax errors.

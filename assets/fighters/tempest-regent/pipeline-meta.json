@@ -1,0 +1,168 @@
+{
+  "target": "asset",
+  "mode": "combat",
+  "prompt": "Tempest Regent side-view rival combat sheet on solid magenta background.",
+  "role": "",
+  "input": "assets\\generated\\raw\\tempest-regent-sheet.png",
+  "threshold": 100,
+  "edge_threshold": 150,
+  "duration": 110,
+  "rows": 1,
+  "cols": 4,
+  "cell_size": 128,
+  "fit_scale": 0.92,
+  "trim_border": 4,
+  "edge_clean_depth": 3,
+  "align": "feet",
+  "shared_scale": true,
+  "component_mode": "all",
+  "component_padding": 0,
+  "min_component_area": 1,
+  "edge_touch_margin": 0,
+  "frame_labels": [
+    "tempest-1",
+    "tempest-2",
+    "tempest-3",
+    "tempest-4"
+  ],
+  "frames": [
+    {
+      "grid": [
+        0,
+        0
+      ],
+      "source_box": [
+        0,
+        0,
+        543,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 13,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        25,
+        123,
+        535,
+        562
+      ],
+      "edge_touch": false,
+      "output_size": [
+        112,
+        96
+      ],
+      "paste_position": [
+        8,
+        27
+      ]
+    },
+    {
+      "grid": [
+        0,
+        1
+      ],
+      "source_box": [
+        543,
+        0,
+        1086,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 16,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        0,
+        139,
+        535,
+        562
+      ],
+      "edge_touch": true,
+      "output_size": [
+        117,
+        93
+      ],
+      "paste_position": [
+        5,
+        30
+      ]
+    },
+    {
+      "grid": [
+        0,
+        2
+      ],
+      "source_box": [
+        1086,
+        0,
+        1629,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 58,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        0,
+        144,
+        535,
+        574
+      ],
+      "edge_touch": true,
+      "output_size": [
+        117,
+        94
+      ],
+      "paste_position": [
+        5,
+        29
+      ]
+    },
+    {
+      "grid": [
+        0,
+        3
+      ],
+      "source_box": [
+        1629,
+        0,
+        2172,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 50,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        0,
+        172,
+        480,
+        572
+      ],
+      "edge_touch": true,
+      "output_size": [
+        105,
+        88
+      ],
+      "paste_position": [
+        11,
+        35
+      ]
+    }
+  ],
+  "edge_touch_frames": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      0,
+      3
+    ]
+  ]
+}

@@ -27,19 +27,116 @@ const ui = {
 };
 
 const WORLD = {
-    width: 1280,
+    width: 1680,
     height: 720,
     floorY: 620
 };
 
-canvas.width = WORLD.width;
-canvas.height = WORLD.height;
+const VIEW = {
+    width: 1280,
+    height: 720
+};
+
+canvas.width = VIEW.width;
+canvas.height = VIEW.height;
+
+const art = {
+    arena: loadImage("assets/map/eclipse-courtyard.png"),
+    mapLayers: {
+        sky: loadImage("assets/map/eclipse-courtyard-sky.png"),
+        back: loadImage("assets/map/eclipse-courtyard-back.png"),
+        mid: loadImage("assets/map/eclipse-courtyard-mid.png"),
+        floor: loadImage("assets/map/eclipse-courtyard-floor.png"),
+        front: loadImage("assets/map/eclipse-courtyard-front.png")
+    },
+    fighters: {
+        player: [
+            loadImage("assets/fighters/player-expanded/playerx-1.png"),
+            loadImage("assets/fighters/player-expanded/playerx-2.png"),
+            loadImage("assets/fighters/player-expanded/playerx-3.png"),
+            loadImage("assets/fighters/player-expanded/playerx-4.png"),
+            loadImage("assets/fighters/player-expanded/playerx-5.png"),
+            loadImage("assets/fighters/player-expanded/playerx-6.png"),
+            loadImage("assets/fighters/player-expanded/playerx-7.png"),
+            loadImage("assets/fighters/player-expanded/playerx-8.png")
+        ],
+        playerLight: [
+            loadImage("assets/fighters/player-light/light-1.png"),
+            loadImage("assets/fighters/player-light/light-2.png"),
+            loadImage("assets/fighters/player-light/light-3.png"),
+            loadImage("assets/fighters/player-light/light-4.png")
+        ],
+        enemies: [
+            [
+                loadImage("assets/fighters/enemy/enemy-1.png"),
+                loadImage("assets/fighters/enemy/enemy-2.png"),
+                loadImage("assets/fighters/enemy/enemy-3.png"),
+                loadImage("assets/fighters/enemy/enemy-4.png")
+            ],
+            [
+                loadImage("assets/fighters/lantern-viper/lantern-1.png"),
+                loadImage("assets/fighters/lantern-viper/lantern-2.png"),
+                loadImage("assets/fighters/lantern-viper/lantern-3.png"),
+                loadImage("assets/fighters/lantern-viper/lantern-4.png")
+            ],
+            [
+                loadImage("assets/fighters/iron-monk/monk-1.png"),
+                loadImage("assets/fighters/iron-monk/monk-2.png"),
+                loadImage("assets/fighters/iron-monk/monk-3.png"),
+                loadImage("assets/fighters/iron-monk/monk-4.png")
+            ],
+            [
+                loadImage("assets/fighters/tempest-regent/tempest-1.png"),
+                loadImage("assets/fighters/tempest-regent/tempest-2.png"),
+                loadImage("assets/fighters/tempest-regent/tempest-3.png"),
+                loadImage("assets/fighters/tempest-regent/tempest-4.png")
+            ],
+            [
+                loadImage("assets/fighters/eclipse-sovereign/sovereign-1.png"),
+                loadImage("assets/fighters/eclipse-sovereign/sovereign-2.png"),
+                loadImage("assets/fighters/eclipse-sovereign/sovereign-3.png"),
+                loadImage("assets/fighters/eclipse-sovereign/sovereign-4.png")
+            ]
+        ]
+    },
+    fx: {
+        hit: [
+            loadImage("assets/fx/hit-impact/hit-1.png"),
+            loadImage("assets/fx/hit-impact/hit-2.png"),
+            loadImage("assets/fx/hit-impact/hit-3.png"),
+            loadImage("assets/fx/hit-impact/hit-4.png")
+        ],
+        block: [
+            loadImage("assets/fx/block-shield/block-1.png"),
+            loadImage("assets/fx/block-shield/block-2.png"),
+            loadImage("assets/fx/block-shield/block-3.png"),
+            loadImage("assets/fx/block-shield/block-4.png")
+        ],
+        burst: [
+            loadImage("assets/fx/shadow-burst/burst-1.png"),
+            loadImage("assets/fx/shadow-burst/burst-2.png"),
+            loadImage("assets/fx/shadow-burst/burst-3.png"),
+            loadImage("assets/fx/shadow-burst/burst-4.png")
+        ]
+    }
+};
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const lerp = (start, end, amount) => start + (end - start) * amount;
 const random = (min, max) => Math.random() * (max - min) + min;
 const chance = (probability, dt = 1) => Math.random() < probability * dt;
 const asPercent = (value, max) => `${clamp((value / max) * 100, 0, 100)}%`;
+const pulse = (speed, offset = 0) => (Math.sin(performance.now() / speed + offset) + 1) * 0.5;
+
+function loadImage(src) {
+    const image = new Image();
+    image.src = src;
+    return image;
+}
+
+function imageReady(image) {
+    return image && image.complete && image.naturalWidth > 0;
+}
 
 function hexToRgba(hex, alpha) {
     const normalized = hex.replace("#", "");
@@ -110,10 +207,10 @@ const ATTACKS = {
 const STAGES = [
     {
         arena: "Moon Gate",
-        enemyName: "Ash Initiate",
+        enemyName: "Goblin Cutthroat",
         descriptor: "Open Court",
-        description: "A measured opener. Land quick cuts to learn the cadence before the circuit escalates.",
-        enemyTitle: "Shadow novice with balanced pacing.",
+        description: "A scrappy opener. Watch the goblin's low stance, then land quick cuts before the circuit escalates.",
+        enemyTitle: "Small, wiry blade fighter with balanced pacing.",
         timeLimit: 90,
         effect: "standard",
         colors: {
@@ -174,6 +271,12 @@ const STAGES = [
         enemyTitle: "Disciplined brawler that presses through movement.",
         timeLimit: 84,
         effect: "gust",
+        phase: {
+            name: "Tempest Break",
+            cue: "TEMPEST",
+            description: "Crosswinds turn violent. Watch the floor and guard before the gale carries you out of range.",
+            color: "#9ff1ff"
+        },
         colors: {
             skyTop: "#0d2338",
             skyBottom: "#040b16",
@@ -203,6 +306,12 @@ const STAGES = [
         enemyTitle: "Aerial hunter that surges when wounded.",
         timeLimit: 82,
         effect: "rage",
+        phase: {
+            name: "Forge Ignition",
+            cue: "IGNITION",
+            description: "The forge ignites under pressure. The Regent gains speed sooner and the floor starts to burn.",
+            color: "#ff6b5f"
+        },
         colors: {
             skyTop: "#290d17",
             skyBottom: "#090207",
@@ -232,6 +341,12 @@ const STAGES = [
         enemyTitle: "Final master with constant heavy threat.",
         timeLimit: 80,
         effect: "eclipse",
+        phase: {
+            name: "Totality",
+            cue: "TOTALITY",
+            description: "The eclipse closes. Both duelists regenerate focus faster while the arena pulses with shadow.",
+            color: "#c1a8ff"
+        },
         colors: {
             skyTop: "#190d33",
             skyBottom: "#05020d",
@@ -279,6 +394,8 @@ class Fighter {
         this.speed = options.speed;
         this.speedMultiplier = 1;
         this.jumpStrength = options.jump;
+        this.maxAirJumps = options.airJumps || 0;
+        this.airJumpsRemaining = this.maxAirJumps;
         this.x = options.x;
         this.y = WORLD.floorY - this.height;
         this.vx = 0;
@@ -319,9 +436,24 @@ class Fighter {
     }
 
     jump() {
-        if (!this.grounded || this.hurtTimer > 0) {
+        if (this.hurtTimer > 0) {
             return false;
         }
+
+        const canGroundJump = this.grounded;
+        const canAirJump = !this.grounded && this.airJumpsRemaining > 0;
+        if (!canGroundJump && !canAirJump) {
+            return false;
+        }
+
+        if (canAirJump) {
+            this.airJumpsRemaining -= 1;
+            this.vy = -this.jumpStrength * 0.9;
+            this.game.spawnSparkRing(this.centerX, this.y + this.height * 0.68, this.accent, 1.1);
+            this.game.spawnDust(this.centerX, this.y + this.height - 8, 8, hexToRgba(this.accent, 0.72));
+            return true;
+        }
+
         this.vy = -this.jumpStrength;
         this.game.spawnDust(this.centerX, WORLD.floorY - 6, 12, this.accent);
         return true;
@@ -442,6 +574,7 @@ class Fighter {
             }
             this.y = WORLD.floorY - this.height;
             this.vy = 0;
+            this.airJumpsRemaining = this.maxAirJumps;
         }
 
         if (Math.abs(this.vx) > 0.8 && this.grounded && this.game.frameCount % 6 === 0) {
@@ -459,6 +592,111 @@ class Fighter {
         }
     }
 
+    getSpriteFrameIndex() {
+        if (this.role === "player") {
+            if (this.attack) {
+                return this.attack.key === "heavy" ? 7 : 6;
+            }
+            if (this.blocking || this.hurtTimer > 0) {
+                return 5;
+            }
+            if (!this.grounded) {
+                return 4;
+            }
+            if (Math.abs(this.vx) > 0.9) {
+                return this.game.frameCount % 16 < 8 ? 2 : 3;
+            }
+            return this.game.frameCount % 44 < 22 ? 0 : 1;
+        }
+
+        if (this.attack) {
+            return this.attack.timer >= this.attack.activeStart ? 2 : 1;
+        }
+        if (this.blocking || this.hurtTimer > 0) {
+            return 3;
+        }
+        if (Math.abs(this.vx) > 0.9) {
+            return 1;
+        }
+        return 0;
+    }
+
+    drawGeneratedSprite(ctx, centerX, feetY, idleBob) {
+        const frames = this.role === "player" && this.attack?.key === "light"
+            ? art.fighters.playerLight
+            : this.role === "player"
+            ? art.fighters.player
+            : art.fighters.enemies[this.game.stageIndex] || art.fighters.enemies[0];
+        const lightFrameIndex = this.attack?.key === "light"
+            ? clamp(Math.floor((this.attack.timer / this.attack.total) * frames.length), 0, frames.length - 1)
+            : null;
+        const frame = frames && frames[lightFrameIndex ?? this.getSpriteFrameIndex()];
+        if (!imageReady(frame)) {
+            return false;
+        }
+
+        ctx.save();
+        ctx.translate(centerX, feetY + idleBob);
+        if (this.facing === -1) {
+            ctx.scale(-1, 1);
+        }
+
+        ctx.fillStyle = hexToRgba("#000000", 0.4);
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 58, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const auraAlpha = this.blocking ? 0.34 : this.attack && this.attack.key === "heavy" ? 0.3 : 0.14;
+        const aura = ctx.createRadialGradient(8, -78, 10, 8, -78, 82);
+        aura.addColorStop(0, hexToRgba(this.accent, auraAlpha));
+        aura.addColorStop(1, hexToRgba(this.accent, 0));
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.ellipse(8, -76, 64, 88, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.attack && this.attack.key === "heavy" && this.attack.timer >= 8) {
+            ctx.strokeStyle = hexToRgba(this.accent, 0.42);
+            ctx.lineWidth = 18;
+            ctx.beginPath();
+            ctx.arc(32, -78, 72, -0.76, 0.78);
+            ctx.stroke();
+            ctx.strokeStyle = hexToRgba("#ffffff", 0.5);
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(38, -78, 78, -0.62, 0.52);
+            ctx.stroke();
+        }
+
+        if (this.blocking) {
+            ctx.fillStyle = hexToRgba("#dff4ff", 0.17);
+            ctx.beginPath();
+            ctx.ellipse(18, -76, 38, 62, 0, -1.05, 1.05);
+            ctx.fill();
+            ctx.strokeStyle = this.blockFlash > 0 ? "#ffffff" : hexToRgba(this.accent, 0.78);
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(22, -76, 48, -1.08, 1.08);
+            ctx.stroke();
+        }
+
+        ctx.globalAlpha = this.hitFlash > 0 ? 0.86 : 1;
+        const stageScale = this.role === "enemy" && this.game.stageIndex >= 2 ? 1.08 : 1;
+        const drawWidth = (this.role === "enemy" ? 198 : 204) * stageScale;
+        const drawHeight = (this.role === "enemy" ? 198 : 204) * stageScale;
+        ctx.drawImage(frame, -drawWidth / 2, -drawHeight + 9, drawWidth, drawHeight);
+
+        if (this.hitFlash > 0) {
+            ctx.globalCompositeOperation = "source-atop";
+            ctx.fillStyle = hexToRgba("#ffffff", 0.28);
+            ctx.fillRect(-drawWidth / 2, -drawHeight + 9, drawWidth, drawHeight);
+            ctx.globalCompositeOperation = "source-over";
+        }
+
+        ctx.restore();
+        return true;
+    }
+
     draw(ctx) {
         const centerX = this.x + this.width / 2;
         const feetY = this.y + this.height;
@@ -467,6 +705,13 @@ class Fighter {
         const movement = clamp(Math.abs(this.vx) / 6.2, 0, 1);
         const legOffset = movement * 18 * speedSwing;
         const idleBob = Math.sin(this.game.frameCount / 18 + centerX * 0.01) * 2.2;
+        const isEnemy = this.role === "enemy";
+        const hurtGlow = this.hitFlash > 0 ? "#ffffff" : this.baseColor;
+        const auraAlpha = this.blocking ? 0.32 : this.attack && this.attack.key === "heavy" ? 0.28 : 0.14;
+
+        if (this.drawGeneratedSprite(ctx, centerX, feetY, idleBob)) {
+            return;
+        }
 
         ctx.save();
         ctx.translate(centerX, feetY + idleBob);
@@ -474,42 +719,75 @@ class Fighter {
             ctx.scale(-1, 1);
         }
 
-        ctx.fillStyle = hexToRgba("#000000", 0.32);
+        ctx.fillStyle = hexToRgba("#000000", 0.38);
         ctx.beginPath();
-        ctx.ellipse(0, 2, 42, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 3, 52, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const aura = ctx.createRadialGradient(10, -72, 10, 10, -72, 76);
+        aura.addColorStop(0, hexToRgba(this.accent, auraAlpha));
+        aura.addColorStop(1, hexToRgba(this.accent, 0));
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.ellipse(8, -70, 54, 78, 0, 0, Math.PI * 2);
         ctx.fill();
 
         if (this.attack && this.attack.key === "heavy" && this.attack.timer >= 8) {
-            ctx.strokeStyle = hexToRgba(this.accent, 0.28);
-            ctx.lineWidth = 16;
+            ctx.strokeStyle = hexToRgba(this.accent, 0.42);
+            ctx.lineWidth = 20;
             ctx.beginPath();
-            ctx.arc(22, -62, 48, -0.7, 0.8);
+            ctx.arc(28, -68, 62, -0.78, 0.76);
+            ctx.stroke();
+            ctx.strokeStyle = hexToRgba("#ffffff", 0.45);
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(34, -68, 68, -0.62, 0.54);
             ctx.stroke();
         }
 
         if (this.blocking) {
-            ctx.fillStyle = hexToRgba("#dff4ff", 0.14);
+            ctx.fillStyle = hexToRgba("#dff4ff", 0.18);
             ctx.beginPath();
-            ctx.arc(10, -62, 38, -0.9, 0.9);
+            ctx.ellipse(18, -70, 34, 58, 0, -1.05, 1.05);
             ctx.fill();
+            ctx.strokeStyle = this.blockFlash > 0 ? "#ffffff" : hexToRgba(this.accent, 0.78);
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(20, -70, 44, -1.08, 1.08);
+            ctx.stroke();
         }
 
-        ctx.fillStyle = hexToRgba(this.baseColor, 0.3);
+        ctx.fillStyle = hexToRgba("#02050b", 0.76);
         ctx.beginPath();
-        ctx.moveTo(-8, -120);
-        ctx.lineTo(16, -116);
-        ctx.lineTo(28, -72);
-        ctx.lineTo(8, -14);
-        ctx.lineTo(-28, -10);
-        ctx.lineTo(-22, -78);
+        ctx.moveTo(-14, -116);
+        ctx.lineTo(20, -112);
+        ctx.lineTo(34, -62);
+        ctx.lineTo(14, -8);
+        ctx.lineTo(-30, -7);
+        ctx.lineTo(-26, -72);
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = this.hitFlash > 0 ? "#ffffff" : this.baseColor;
+        ctx.fillStyle = hexToRgba(this.baseColor, isEnemy ? 0.5 : 0.42);
+        ctx.beginPath();
+        ctx.moveTo(-8, -112);
+        ctx.lineTo(18, -108);
+        ctx.lineTo(24, -70);
+        ctx.lineTo(4, -28);
+        ctx.lineTo(-18, -30);
+        ctx.lineTo(-18, -78);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = hurtGlow;
         ctx.lineWidth = 6;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
 
+        ctx.fillStyle = hexToRgba("#060912", 0.94);
+        ctx.beginPath();
+        ctx.arc(0, -124, 19, 0, Math.PI * 2);
+        ctx.fill();
         ctx.beginPath();
         ctx.arc(0, -124, 18, 0, Math.PI * 2);
         ctx.stroke();
@@ -523,8 +801,9 @@ class Fighter {
         ctx.beginPath();
         ctx.moveTo(0, -88);
         if (this.attack) {
-            ctx.lineTo(38, -68);
-            ctx.lineTo(54, -54);
+            const reach = this.attack.key === "heavy" ? 64 : 52;
+            ctx.lineTo(reach - 16, -68);
+            ctx.lineTo(reach, -54);
         } else if (this.blocking) {
             ctx.lineTo(24, -108);
             ctx.lineTo(28, -52);
@@ -555,6 +834,24 @@ class Fighter {
         ctx.arc(8, -128, 3.6, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.strokeStyle = hexToRgba(this.accent, 0.82);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-18, -94);
+        ctx.lineTo(12, -88);
+        ctx.stroke();
+
+        if (this.hurtTimer > 0) {
+            ctx.strokeStyle = hexToRgba("#ffffff", 0.5);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-30, -142);
+            ctx.lineTo(-18, -132);
+            ctx.moveTo(24, -142);
+            ctx.lineTo(12, -132);
+            ctx.stroke();
+        }
+
         ctx.restore();
     }
 }
@@ -576,6 +873,12 @@ class Game {
         this.resultAction = "retry";
         this.windStrength = 0;
         this.flashMeters = { player: 0, enemy: 0 };
+        this.cameraX = 200;
+        this.targetCameraX = 200;
+        this.phaseActive = false;
+        this.phaseTriggered = false;
+        this.phaseTimer = 0;
+        this.phaseFlash = 0;
 
         this.input = {
             left: false,
@@ -593,7 +896,8 @@ class Game {
             focusRegen: 0.09,
             speed: 5.25,
             jump: 17.5,
-            x: 220,
+            airJumps: 1,
+            x: 300,
             startFocus: 0
         });
 
@@ -607,7 +911,7 @@ class Game {
             focusRegen: this.stage.enemyStats.focusRegen,
             speed: this.stage.enemyStats.speed,
             jump: this.stage.enemyStats.jump,
-            x: 980,
+            x: 1260,
             startFocus: 0
         });
 
@@ -733,6 +1037,10 @@ class Game {
         this.hitStop = 0;
         this.shake = 0;
         this.windStrength = 0;
+        this.phaseActive = false;
+        this.phaseTriggered = false;
+        this.phaseTimer = 0;
+        this.phaseFlash = 0;
         this.afterimages.length = 0;
         this.particles.length = 0;
         this.messages.length = 0;
@@ -754,7 +1062,8 @@ class Game {
             focusRegen: this.stage.effect === "surge" ? 0.11 : 0.09,
             speed: 5.25,
             jump: 17.5,
-            x: 220,
+            airJumps: 1,
+            x: 300,
             startFocus: startingFocus
         });
 
@@ -768,9 +1077,12 @@ class Game {
             focusRegen: this.stage.enemyStats.focusRegen,
             speed: this.stage.enemyStats.speed,
             jump: this.stage.enemyStats.jump,
-            x: 980,
+            x: 1260,
             startFocus: startingFocus
         });
+
+        this.targetCameraX = this.getTargetCameraX();
+        this.cameraX = this.targetCameraX;
 
         ui.enemyName.textContent = this.enemy.name;
         ui.stageProgress.textContent = `Round ${this.stageIndex + 1} / ${STAGES.length}`;
@@ -809,6 +1121,16 @@ class Game {
         this.flashMeters[role] = 18;
     }
 
+    getTargetCameraX() {
+        const midpoint = (this.player.centerX + this.enemy.centerX) / 2;
+        return clamp(midpoint - VIEW.width / 2, 0, WORLD.width - VIEW.width);
+    }
+
+    updateCamera(dt) {
+        this.targetCameraX = this.getTargetCameraX();
+        this.cameraX = lerp(this.cameraX, this.targetCameraX, 1 - Math.pow(0.88, dt));
+    }
+
     loop(timestamp) {
         if (!this.lastTimestamp) {
             this.lastTimestamp = timestamp;
@@ -826,6 +1148,7 @@ class Game {
             }
         }
 
+        this.updateCamera(dt);
         this.updateParticles(dt);
         this.updateMessages(dt);
         this.draw();
@@ -836,6 +1159,7 @@ class Game {
         this.roundFrames += dt;
         this.timeRemaining = clamp(this.stage.timeLimit - this.roundFrames / 60, 0, this.stage.timeLimit);
 
+        this.updatePhaseShift(dt);
         this.applyStageEffects(dt);
         this.updatePlayerInput();
         this.updateEnemyAI(dt);
@@ -856,42 +1180,126 @@ class Game {
         }
     }
 
+    updatePhaseShift(dt) {
+        if (!this.stage.phase) {
+            return;
+        }
+
+        if (this.phaseActive) {
+            this.phaseTimer += dt;
+            this.phaseFlash = Math.max(0, this.phaseFlash - dt);
+            return;
+        }
+
+        if (this.phaseTriggered) {
+            return;
+        }
+
+        const timeRatio = this.timeRemaining / this.stage.timeLimit;
+        const enemyRatio = this.enemy.health / this.enemy.maxHealth;
+        const shouldShift = timeRatio <= 0.52 || enemyRatio <= 0.58;
+        if (!shouldShift) {
+            return;
+        }
+
+        this.phaseTriggered = true;
+        this.phaseActive = true;
+        this.phaseTimer = 0;
+        this.phaseFlash = 72;
+        this.shake = Math.max(this.shake, 14);
+        this.hitStop = Math.max(this.hitStop, 5);
+        this.showMessage(this.stage.phase.cue, this.stage.phase.color, 54);
+        ui.modifierChip.textContent = this.stage.phase.name;
+        ui.stageModifier.textContent = this.stage.phase.name;
+        ui.stageDescription.textContent = this.stage.phase.description;
+        this.spawnPhaseBurst();
+    }
+
+    spawnPhaseBurst() {
+        if (!this.stage.phase) {
+            return;
+        }
+
+        const color = this.stage.phase.color;
+        this.spawnSparkRing(WORLD.width / 2, WORLD.floorY - 38, color, 2.4);
+        this.spawnSparkRing(this.player.centerX, this.player.y + 62, this.player.accent, 1.5);
+        this.spawnSparkRing(this.enemy.centerX, this.enemy.y + 62, this.enemy.accent, 1.5);
+        for (let i = 0; i < 18; i += 1) {
+            this.spawnParticle({
+                x: random(120, WORLD.width - 120),
+                y: random(80, WORLD.floorY - 40),
+                vx: random(-1.4, 1.4),
+                vy: random(-0.8, 1.2),
+                size: random(3, 8),
+                color: hexToRgba(color, 0.72),
+                life: random(24, 44),
+                ribbon: false
+            });
+        }
+    }
+
     applyStageEffects(dt) {
         this.player.speedMultiplier = 1;
         this.enemy.speedMultiplier = 1;
         this.player.focusRegen = this.stage.effect === "surge" ? 0.11 : 0.09;
         this.enemy.focusRegen = this.stage.enemyStats.focusRegen;
         this.windStrength = 0;
+        const phaseBoost = this.phaseActive ? 1 : 0;
+
+        if (this.phaseActive) {
+            this.player.focusRegen += 0.025;
+            this.enemy.focusRegen += 0.03;
+        }
 
         if (this.stage.effect === "gust") {
             const wave = Math.sin(this.roundFrames / 28);
-            if (Math.abs(wave) > 0.72) {
-                this.windStrength = wave * 0.08;
-                if (this.frameCount % 5 === 0) {
+            const threshold = this.phaseActive ? 0.52 : 0.72;
+            const force = this.phaseActive ? 0.14 : 0.08;
+            if (Math.abs(wave) > threshold) {
+                this.windStrength = wave * force;
+                if (this.frameCount % (this.phaseActive ? 3 : 5) === 0) {
                     this.spawnWindRibbon(random(160, WORLD.width - 160), random(120, 360), this.stage.colors.mist);
                 }
             }
         }
 
-        if (this.stage.effect === "rage" && this.enemy.health <= this.enemy.maxHealth * 0.5) {
-            this.enemy.speedMultiplier = 1.18;
-            this.enemy.focusRegen = 0.16;
-            if (this.frameCount % 9 === 0) {
+        if (this.stage.effect === "rage" && (this.enemy.health <= this.enemy.maxHealth * 0.5 || this.phaseActive)) {
+            this.enemy.speedMultiplier = this.phaseActive ? 1.26 : 1.18;
+            this.enemy.focusRegen = this.phaseActive ? 0.18 : 0.16;
+            if (this.frameCount % (this.phaseActive ? 6 : 9) === 0) {
                 this.spawnSparkRing(this.enemy.centerX, this.enemy.y + 54, this.stage.colors.glow, 1.5);
             }
         }
 
-        if (this.stage.effect === "eclipse" && (this.player.health < 34 || this.enemy.health < 34)) {
-            this.player.speedMultiplier = 1.08;
-            this.enemy.speedMultiplier = 1.08;
-            this.player.focusRegen = 0.14;
-            this.enemy.focusRegen = 0.16;
-            if (this.frameCount % 8 === 0) {
+        if (this.stage.effect === "eclipse" && (this.player.health < 34 || this.enemy.health < 34 || this.phaseActive)) {
+            this.player.speedMultiplier = this.phaseActive ? 1.12 : 1.08;
+            this.enemy.speedMultiplier = this.phaseActive ? 1.12 : 1.08;
+            this.player.focusRegen = this.phaseActive ? 0.17 : 0.14;
+            this.enemy.focusRegen = this.phaseActive ? 0.18 : 0.16;
+            if (this.frameCount % (this.phaseActive ? 5 : 8) === 0) {
                 this.spawnSparkRing(random(120, WORLD.width - 120), random(80, 320), this.stage.colors.glow, 1.2);
             }
         }
 
+        if (this.phaseActive && this.stage.effect === "standard") {
+            this.player.focusRegen += 0.035;
+            this.enemy.focusRegen += 0.035;
+            if (this.frameCount % 18 === 0) {
+                this.spawnSparkRing(WORLD.width / 2 + random(-280, 280), WORLD.floorY - 12, this.stage.phase.color, 0.9);
+            }
+        }
+
+        if (this.phaseActive && this.stage.effect === "surge") {
+            this.player.focusRegen += 0.02;
+            this.enemy.speedMultiplier = Math.max(this.enemy.speedMultiplier, 1.1);
+            if (this.frameCount % 14 === 0) {
+                const target = chance(0.5) ? this.player : this.enemy;
+                this.spawnSparkRing(target.centerX, target.y + 46, this.stage.colors.lantern, 1);
+            }
+        }
+
         this.shake *= Math.pow(0.8, dt);
+        this.shake = Math.max(this.shake, phaseBoost * Math.max(0, this.phaseFlash / 72) * 5);
         this.flashMeters.player = Math.max(0, this.flashMeters.player - dt);
         this.flashMeters.enemy = Math.max(0, this.flashMeters.enemy - dt);
     }
@@ -904,6 +1312,7 @@ class Game {
 
     updateEnemyAI(dt) {
         const stats = this.stage.enemyStats;
+        const phasePressure = this.phaseActive ? 1.18 : 1;
         const dx = this.player.centerX - this.enemy.centerX;
         const distance = Math.abs(dx);
         const direction = Math.sign(dx) || 1;
@@ -915,7 +1324,7 @@ class Game {
             move = -direction * 0.55;
         }
 
-        if (this.player.attack && distance < 136 && chance(stats.blockChance * 0.05, dt)) {
+        if (this.player.attack && distance < 136 && chance(stats.blockChance * 0.05 * phasePressure, dt)) {
             this.enemy.setBlocking(true);
         } else {
             this.enemy.setBlocking(false);
@@ -924,13 +1333,13 @@ class Game {
         this.enemy.setMove(move);
 
         if (!this.enemy.attack && this.enemy.recovery <= 0 && this.enemy.hurtTimer <= 0) {
-            if (chance(stats.jumpChance, dt) && this.enemy.grounded) {
+            if (chance(stats.jumpChance * phasePressure, dt) && this.enemy.grounded) {
                 this.enemy.jump();
             }
 
-            if (distance < stats.preferredRange + 24 && chance(stats.aggression * 0.045, dt)) {
+            if (distance < stats.preferredRange + 24 && chance(stats.aggression * 0.045 * phasePressure, dt)) {
                 const heavyAllowed = this.enemy.focus >= (ATTACKS.heavy.cost || 0) && distance < stats.preferredRange + 10;
-                const heavyChosen = heavyAllowed && chance(stats.heavyChance, dt);
+                const heavyChosen = heavyAllowed && chance(stats.heavyChance * phasePressure, dt);
                 this.enemy.startAttack(heavyChosen ? "heavy" : "light");
             }
         }
@@ -978,6 +1387,7 @@ class Game {
             }
             if (attacker.attack.key === "heavy") {
                 this.showMessage("BURST", attacker.accent, 18);
+                this.spawnSpriteEffect("burst", defender.centerX, defender.y + 72, attacker.facing, 1.35);
             }
         } else {
             this.showMessage("GUARD", "#d9f2ff", 12);
@@ -1087,6 +1497,28 @@ class Game {
         this.particles.push(particle);
     }
 
+    spawnSpriteEffect(kind, x, y, facing = 1, scale = 1) {
+        const frames = art.fx[kind];
+        if (!frames || !frames.some(imageReady)) {
+            return;
+        }
+
+        const life = kind === "burst" ? 22 : 18;
+        this.spawnParticle({
+            x,
+            y,
+            vx: 0,
+            vy: 0,
+            size: kind === "burst" ? 160 * scale : 96 * scale,
+            color: "#ffffff",
+            life,
+            maxLife: life,
+            ribbon: false,
+            spriteFrames: frames,
+            facing
+        });
+    }
+
     spawnDust(x, y, count, color) {
         for (let i = 0; i < count; i += 1) {
             this.spawnParticle({
@@ -1103,6 +1535,7 @@ class Game {
     }
 
     spawnHitBurst(x, y, color) {
+        this.spawnSpriteEffect("hit", x, y, 1, 1.05);
         for (let i = 0; i < 16; i += 1) {
             this.spawnParticle({
                 x,
@@ -1118,6 +1551,7 @@ class Game {
     }
 
     spawnBlockBurst(x, y, color) {
+        this.spawnSpriteEffect("block", x, y, 1, 1);
         for (let i = 0; i < 12; i += 1) {
             this.spawnParticle({
                 x,
@@ -1171,6 +1605,9 @@ class Game {
             particle.x += particle.vx * dt;
             particle.y += particle.vy * dt;
             particle.life -= dt;
+            if (particle.spriteFrames) {
+                continue;
+            }
             particle.vx *= particle.ribbon ? 1 : 0.96;
             particle.vy = particle.ribbon ? particle.vy : particle.vy + 0.08 * dt;
         }
@@ -1178,8 +1615,188 @@ class Game {
         this.particles = this.particles.filter((particle) => particle.life > 0);
     }
 
+    drawMapLayer(image, parallax = 1) {
+        if (!imageReady(image)) {
+            return false;
+        }
+
+        const maxSourceX = Math.max(0, image.naturalWidth - VIEW.width);
+        const sourceX = clamp(this.cameraX * parallax, 0, maxSourceX);
+        ctx.drawImage(image, sourceX, 0, VIEW.width, VIEW.height, 0, 0, VIEW.width, VIEW.height);
+        return true;
+    }
+
+    drawParallaxArena() {
+        const colors = this.stage.colors;
+        const layers = art.mapLayers;
+        if (!imageReady(layers.sky) || !imageReady(layers.floor)) {
+            return false;
+        }
+
+        this.drawMapLayer(layers.sky, 0.16);
+        this.drawMapLayer(layers.back, 0.32);
+        this.drawMapLayer(layers.mid, 0.58);
+        this.drawMapLayer(layers.floor, 1);
+
+        const stageTint = ctx.createLinearGradient(0, 0, VIEW.width, VIEW.height);
+        stageTint.addColorStop(0, hexToRgba(colors.glow, 0.08));
+        stageTint.addColorStop(0.52, hexToRgba(colors.skyBottom, 0.08));
+        stageTint.addColorStop(1, hexToRgba(colors.lantern, 0.08));
+        ctx.fillStyle = stageTint;
+        ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
+        const ringScreenX = WORLD.width / 2 - this.cameraX;
+        const floorGlow = ctx.createRadialGradient(ringScreenX, WORLD.floorY + 40, 20, ringScreenX, WORLD.floorY + 40, 360);
+        floorGlow.addColorStop(0, hexToRgba(colors.glow, 0.2));
+        floorGlow.addColorStop(1, hexToRgba(colors.glow, 0));
+        ctx.fillStyle = floorGlow;
+        ctx.fillRect(0, WORLD.floorY - 130, VIEW.width, VIEW.height - WORLD.floorY + 130);
+
+        for (let i = 0; i < 4; i += 1) {
+            const y = 232 + i * 48;
+            const drift = (this.frameCount * (0.14 + i * 0.045)) % 320;
+            ctx.fillStyle = hexToRgba(colors.mist, 0.045 - i * 0.006);
+            ctx.fillRect(-280 + drift - this.cameraX * 0.08, y, 560, 18);
+            ctx.fillRect(470 + drift * 0.52 - this.cameraX * 0.05, y + 20, 430, 14);
+            ctx.fillRect(1040 - drift * 0.35 - this.cameraX * 0.03, y + 8, 380, 13);
+        }
+
+        ctx.strokeStyle = hexToRgba(colors.glow, 0.34);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(ringScreenX, WORLD.floorY + 28, 230, 38, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        this.drawPhaseArenaOverlay(ringScreenX);
+        return true;
+    }
+
+    drawPhaseArenaOverlay(ringScreenX) {
+        if (!this.stage.phase || (!this.phaseActive && this.phaseFlash <= 0)) {
+            return;
+        }
+
+        const colors = this.stage.colors;
+        const phaseColor = this.stage.phase.color;
+        const flash = clamp(this.phaseFlash / 72, 0, 1);
+        const pulseWave = pulse(520, this.stageIndex);
+        const activeAlpha = this.phaseActive ? 0.12 + pulseWave * 0.08 : 0;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+
+        const skyFlare = ctx.createRadialGradient(VIEW.width * 0.72, 130, 24, VIEW.width * 0.72, 130, 420);
+        skyFlare.addColorStop(0, hexToRgba(phaseColor, 0.22 + flash * 0.28));
+        skyFlare.addColorStop(0.48, hexToRgba(colors.glow, activeAlpha + flash * 0.12));
+        skyFlare.addColorStop(1, hexToRgba(phaseColor, 0));
+        ctx.fillStyle = skyFlare;
+        ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
+        const floorWave = ctx.createRadialGradient(ringScreenX, WORLD.floorY + 24, 40, ringScreenX, WORLD.floorY + 24, 520);
+        floorWave.addColorStop(0, hexToRgba(phaseColor, 0.18 + flash * 0.2));
+        floorWave.addColorStop(0.55, hexToRgba(colors.lantern, activeAlpha * 0.8));
+        floorWave.addColorStop(1, hexToRgba(phaseColor, 0));
+        ctx.fillStyle = floorWave;
+        ctx.fillRect(0, WORLD.floorY - 190, VIEW.width, VIEW.height - WORLD.floorY + 190);
+
+        ctx.lineWidth = 2 + flash * 4;
+        ctx.strokeStyle = hexToRgba(phaseColor, 0.26 + flash * 0.38);
+        for (let i = 0; i < 3; i += 1) {
+            const radiusX = 250 + i * 80 + pulseWave * 26;
+            const radiusY = 42 + i * 12;
+            ctx.beginPath();
+            ctx.ellipse(ringScreenX, WORLD.floorY + 30, radiusX, radiusY, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        if (this.stage.effect === "gust") {
+            ctx.strokeStyle = hexToRgba(colors.mist, 0.22 + flash * 0.22);
+            ctx.lineWidth = 8;
+            for (let i = -2; i < 7; i += 1) {
+                const y = 138 + i * 72 + ((this.frameCount * 3.4) % 72);
+                ctx.beginPath();
+                ctx.moveTo(-160, y);
+                ctx.lineTo(VIEW.width + 120, y - 118);
+                ctx.stroke();
+            }
+        } else if (this.stage.effect === "rage") {
+            ctx.fillStyle = hexToRgba("#ff6b40", 0.18 + flash * 0.18);
+            for (let i = 0; i < 28; i += 1) {
+                const x = (i * 89 + this.frameCount * 1.8) % VIEW.width;
+                const y = 130 + ((i * 47 + this.frameCount * 2.3) % 440);
+                ctx.fillRect(x, y, 3 + (i % 3), 10 + (i % 5) * 3);
+            }
+        } else if (this.stage.effect === "eclipse") {
+            ctx.strokeStyle = hexToRgba("#d7b8ff", 0.16 + flash * 0.2);
+            ctx.lineWidth = 18;
+            for (let i = 0; i < 4; i += 1) {
+                const x = ((this.frameCount * 2.2) + i * 340) % (VIEW.width + 260) - 130;
+                ctx.beginPath();
+                ctx.arc(x, 250 + i * 42, 170, 0.18, Math.PI - 0.18);
+                ctx.stroke();
+            }
+        } else if (this.stage.effect === "surge") {
+            ctx.fillStyle = hexToRgba(colors.lantern, 0.09 + flash * 0.16);
+            for (let i = 0; i < 5; i += 1) {
+                const x = (i * 280 + this.frameCount * 0.9) % (VIEW.width + 180) - 90;
+                ctx.fillRect(x, WORLD.floorY - 18, 110, 4);
+                ctx.fillRect(x + 26, WORLD.floorY + 25, 150, 3);
+            }
+        }
+
+        ctx.restore();
+
+        if (flash > 0) {
+            ctx.fillStyle = hexToRgba("#ffffff", flash * 0.16);
+            ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+        }
+    }
+
     drawBackground() {
         const colors = this.stage.colors;
+        if (this.drawParallaxArena()) {
+            return;
+        }
+
+        if (imageReady(art.arena)) {
+            ctx.drawImage(art.arena, 0, 0, VIEW.width, VIEW.height);
+
+            const stageTint = ctx.createLinearGradient(0, 0, VIEW.width, VIEW.height);
+            stageTint.addColorStop(0, hexToRgba(colors.glow, 0.08));
+            stageTint.addColorStop(0.52, hexToRgba(colors.skyBottom, 0.08));
+            stageTint.addColorStop(1, hexToRgba(colors.lantern, 0.08));
+            ctx.fillStyle = stageTint;
+            ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
+            const floorGlow = ctx.createRadialGradient(WORLD.width / 2, WORLD.floorY + 40, 20, WORLD.width / 2, WORLD.floorY + 40, 360);
+            floorGlow.addColorStop(0, hexToRgba(colors.glow, 0.2));
+            floorGlow.addColorStop(1, hexToRgba(colors.glow, 0));
+            ctx.fillStyle = floorGlow;
+            ctx.fillRect(0, WORLD.floorY - 130, VIEW.width, VIEW.height - WORLD.floorY + 130);
+
+            for (let i = 0; i < 3; i += 1) {
+                const y = 240 + i * 52;
+                const drift = (this.frameCount * (0.14 + i * 0.04)) % 260;
+                ctx.fillStyle = hexToRgba(colors.mist, 0.04 - i * 0.006);
+                ctx.fillRect(-240 + drift, y, 520, 18);
+                ctx.fillRect(480 + drift * 0.52, y + 20, 410, 14);
+                ctx.fillRect(990 - drift * 0.35, y + 8, 350, 13);
+            }
+
+            ctx.strokeStyle = hexToRgba(colors.glow, 0.34);
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(WORLD.width / 2, WORLD.floorY + 28, 230, 38, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const vignette = ctx.createRadialGradient(VIEW.width / 2, 360, 280, VIEW.width / 2, 360, 820);
+            vignette.addColorStop(0, hexToRgba("#000000", 0));
+            vignette.addColorStop(1, hexToRgba("#000000", 0.36));
+            ctx.fillStyle = vignette;
+            ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+            return;
+        }
+
         const sky = ctx.createLinearGradient(0, 0, 0, WORLD.height);
         sky.addColorStop(0, colors.skyTop);
         sky.addColorStop(0.58, colors.skyBottom);
@@ -1187,18 +1804,44 @@ class Game {
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, WORLD.width, WORLD.height);
 
-        ctx.fillStyle = hexToRgba(colors.moon, 0.13);
+        for (let i = 0; i < 44; i += 1) {
+            const x = (i * 97 + this.stageIndex * 43) % WORLD.width;
+            const y = 34 + ((i * 53) % 210);
+            const twinkle = 0.2 + pulse(900 + i * 11, i) * 0.38;
+            ctx.fillStyle = hexToRgba(colors.mist, twinkle);
+            ctx.fillRect(x, y, i % 5 === 0 ? 3 : 2, 2);
+        }
+
+        ctx.fillStyle = hexToRgba(colors.moon, 0.12);
         ctx.beginPath();
-        ctx.arc(WORLD.width * 0.76, 124, 114, 0, Math.PI * 2);
+        ctx.arc(WORLD.width * 0.76, 124, 126, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.fillStyle = hexToRgba(colors.moon, 0.18);
+        ctx.beginPath();
+        ctx.arc(WORLD.width * 0.76, 124, 104, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = colors.moon;
         ctx.beginPath();
         ctx.arc(WORLD.width * 0.76, 124, 88, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.fillStyle = hexToRgba(colors.skyBottom, 0.2);
+        ctx.beginPath();
+        ctx.arc(WORLD.width * 0.79, 96, 76, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.fillStyle = hexToRgba(colors.mist, 0.08);
         ctx.fillRect(0, 256, WORLD.width, 160);
+
+        for (let i = 0; i < 4; i += 1) {
+            const y = 205 + i * 48;
+            const drift = (this.frameCount * (0.18 + i * 0.05)) % 260;
+            ctx.fillStyle = hexToRgba(colors.mist, 0.045 - i * 0.006);
+            ctx.fillRect(-220 + drift, y, 520, 20);
+            ctx.fillRect(420 + drift * 0.55, y + 22, 460, 16);
+            ctx.fillRect(930 - drift * 0.4, y + 8, 390, 14);
+        }
 
         for (let i = 0; i < 6; i += 1) {
             const baseX = 90 + i * 210;
@@ -1212,15 +1855,35 @@ class Game {
             ctx.fill();
         }
 
+        ctx.strokeStyle = hexToRgba(colors.glow, 0.22);
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.arc(WORLD.width / 2, 334, 212, Math.PI * 1.04, Math.PI * 1.96);
+        ctx.stroke();
+        ctx.strokeStyle = hexToRgba("#000000", 0.32);
+        ctx.lineWidth = 26;
+        ctx.beginPath();
+        ctx.arc(WORLD.width / 2, 334, 226, Math.PI * 1.03, Math.PI * 1.97);
+        ctx.stroke();
+
         for (let i = 0; i < 5; i += 1) {
             const pillarX = 120 + i * 250;
             ctx.fillStyle = hexToRgba("#111726", 0.9);
             ctx.fillRect(pillarX, 220, 24, WORLD.floorY - 220);
+            ctx.fillStyle = hexToRgba("#ffffff", 0.05);
+            ctx.fillRect(pillarX + 4, 224, 4, WORLD.floorY - 230);
             ctx.fillStyle = hexToRgba(colors.lantern, 0.26);
             ctx.fillRect(pillarX - 14, 252, 52, 12);
             ctx.fillStyle = colors.lantern;
             ctx.beginPath();
             ctx.arc(pillarX + 12, 268, 10, 0, Math.PI * 2);
+            ctx.fill();
+            const lamp = ctx.createRadialGradient(pillarX + 12, 268, 4, pillarX + 12, 268, 74);
+            lamp.addColorStop(0, hexToRgba(colors.lantern, 0.22));
+            lamp.addColorStop(1, hexToRgba(colors.lantern, 0));
+            ctx.fillStyle = lamp;
+            ctx.beginPath();
+            ctx.arc(pillarX + 12, 268, 74, 0, Math.PI * 2);
             ctx.fill();
         }
 
@@ -1229,11 +1892,48 @@ class Game {
         ctx.fillStyle = hexToRgba("#ffffff", 0.05);
         ctx.fillRect(0, WORLD.floorY, WORLD.width, 8);
 
+        ctx.strokeStyle = hexToRgba("#000000", 0.22);
+        ctx.lineWidth = 2;
+        for (let i = -4; i < 14; i += 1) {
+            const x = i * 110 + ((this.stageIndex * 37) % 90);
+            ctx.beginPath();
+            ctx.moveTo(x, WORLD.floorY);
+            ctx.lineTo(x + 74, WORLD.height);
+            ctx.stroke();
+        }
+        for (let i = 0; i < 4; i += 1) {
+            const y = WORLD.floorY + 22 + i * 28;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(WORLD.width, y + i * 4);
+            ctx.stroke();
+        }
+
+        ctx.strokeStyle = hexToRgba(colors.glow, 0.36);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(WORLD.width / 2, WORLD.floorY + 28, 230, 38, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = hexToRgba(colors.lantern, 0.22);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(WORLD.width / 2 - 170, WORLD.floorY + 28);
+        ctx.lineTo(WORLD.width / 2 + 170, WORLD.floorY + 28);
+        ctx.moveTo(WORLD.width / 2, WORLD.floorY - 6);
+        ctx.lineTo(WORLD.width / 2, WORLD.floorY + 66);
+        ctx.stroke();
+
         const floorGradient = ctx.createLinearGradient(0, WORLD.floorY, 0, WORLD.height);
         floorGradient.addColorStop(0, hexToRgba(colors.glow, 0.16));
         floorGradient.addColorStop(1, hexToRgba("#000000", 0));
         ctx.fillStyle = floorGradient;
         ctx.fillRect(0, WORLD.floorY, WORLD.width, WORLD.height - WORLD.floorY);
+
+        const vignette = ctx.createRadialGradient(WORLD.width / 2, 360, 240, WORLD.width / 2, 360, 780);
+        vignette.addColorStop(0, hexToRgba("#000000", 0));
+        vignette.addColorStop(1, hexToRgba("#000000", 0.42));
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
     }
 
     drawEffects() {
@@ -1244,6 +1944,10 @@ class Game {
             if (ghost.facing === -1) {
                 ctx.scale(-1, 1);
             }
+            ctx.fillStyle = hexToRgba(ghost.color, 0.3);
+            ctx.beginPath();
+            ctx.ellipse(4, -70, 36, 78, 0, 0, Math.PI * 2);
+            ctx.fill();
             ctx.strokeStyle = ghost.color;
             ctx.lineWidth = 6;
             ctx.beginPath();
@@ -1258,15 +1962,57 @@ class Game {
         }
 
         for (const particle of this.particles) {
+            const alpha = clamp(particle.life / 22, 0.08, 1);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+
+            if (particle.spriteFrames) {
+                const progress = 1 - clamp(particle.life / particle.maxLife, 0, 1);
+                const frameIndex = clamp(Math.floor(progress * particle.spriteFrames.length), 0, particle.spriteFrames.length - 1);
+                const frame = particle.spriteFrames[frameIndex];
+                if (imageReady(frame)) {
+                    ctx.translate(particle.x, particle.y);
+                    if (particle.facing === -1) {
+                        ctx.scale(-1, 1);
+                    }
+                    ctx.drawImage(frame, -particle.size / 2, -particle.size / 2, particle.size, particle.size);
+                }
+                ctx.restore();
+                continue;
+            }
+
             ctx.fillStyle = particle.color;
             if (particle.ribbon) {
-                ctx.fillRect(particle.x, particle.y, particle.size, 3);
+                ctx.translate(particle.x, particle.y);
+                ctx.rotate(Math.sin((particle.x + this.frameCount) * 0.02) * 0.08);
+                ctx.fillRect(0, 0, particle.size, 3);
             } else {
                 ctx.beginPath();
                 ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
                 ctx.fill();
             }
+            ctx.restore();
         }
+    }
+
+    drawForeground() {
+        this.drawMapLayer(art.mapLayers.front, 1);
+
+        if (this.stage.phase && (this.phaseActive || this.phaseFlash > 0)) {
+            const flash = clamp(this.phaseFlash / 72, 0, 1);
+            const sweep = ctx.createLinearGradient(0, 0, VIEW.width, VIEW.height);
+            sweep.addColorStop(0, hexToRgba(this.stage.phase.color, 0.08 + flash * 0.12));
+            sweep.addColorStop(0.5, hexToRgba("#000000", 0));
+            sweep.addColorStop(1, hexToRgba(this.stage.colors.glow, 0.08 + flash * 0.1));
+            ctx.fillStyle = sweep;
+            ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+        }
+
+        const vignette = ctx.createRadialGradient(VIEW.width / 2, 360, 280, VIEW.width / 2, 360, 820);
+        vignette.addColorStop(0, hexToRgba("#000000", 0));
+        vignette.addColorStop(1, hexToRgba("#000000", this.phaseActive ? 0.3 : 0.38));
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     }
 
     draw() {
@@ -1276,9 +2022,13 @@ class Game {
         ctx.translate(shakeX, shakeY);
 
         this.drawBackground();
+        ctx.save();
+        ctx.translate(-this.cameraX, 0);
         this.drawEffects();
         this.player.draw(ctx);
         this.enemy.draw(ctx);
+        ctx.restore();
+        this.drawForeground();
 
         ctx.restore();
     }

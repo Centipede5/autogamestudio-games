@@ -1,0 +1,155 @@
+{
+  "target": "asset",
+  "mode": "combat",
+  "prompt": "Regenerated Iron Monk side-view rival combat sheet with safe margins on solid magenta background.",
+  "role": "",
+  "input": "assets\\generated\\raw\\iron-monk-sheet.png",
+  "threshold": 100,
+  "edge_threshold": 150,
+  "duration": 120,
+  "rows": 1,
+  "cols": 4,
+  "cell_size": 128,
+  "fit_scale": 0.86,
+  "trim_border": 4,
+  "edge_clean_depth": 3,
+  "align": "feet",
+  "shared_scale": true,
+  "component_mode": "all",
+  "component_padding": 0,
+  "min_component_area": 1,
+  "edge_touch_margin": 4,
+  "frame_labels": [
+    "monk-1",
+    "monk-2",
+    "monk-3",
+    "monk-4"
+  ],
+  "frames": [
+    {
+      "grid": [
+        0,
+        0
+      ],
+      "source_box": [
+        0,
+        0,
+        543,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 1,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        138,
+        169,
+        409,
+        578
+      ],
+      "edge_touch": false,
+      "output_size": [
+        62,
+        94
+      ],
+      "paste_position": [
+        33,
+        26
+      ]
+    },
+    {
+      "grid": [
+        0,
+        1
+      ],
+      "source_box": [
+        543,
+        0,
+        1086,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 1,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        46,
+        185,
+        387,
+        575
+      ],
+      "edge_touch": false,
+      "output_size": [
+        78,
+        90
+      ],
+      "paste_position": [
+        25,
+        30
+      ]
+    },
+    {
+      "grid": [
+        0,
+        2
+      ],
+      "source_box": [
+        1086,
+        0,
+        1629,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 18,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        6,
+        205,
+        482,
+        578
+      ],
+      "edge_touch": false,
+      "output_size": [
+        110,
+        86
+      ],
+      "paste_position": [
+        9,
+        34
+      ]
+    },
+    {
+      "grid": [
+        0,
+        3
+      ],
+      "source_box": [
+        1629,
+        0,
+        2172,
+        724
+      ],
+      "component_mode": "all",
+      "component_count": 2,
+      "selected_component_area": null,
+      "selected_component_bbox": null,
+      "crop_bbox": [
+        59,
+        202,
+        354,
+        578
+      ],
+      "edge_touch": false,
+      "output_size": [
+        68,
+        86
+      ],
+      "paste_position": [
+        30,
+        34
+      ]
+    }
+  ],
+  "edge_touch_frames": []
+}
